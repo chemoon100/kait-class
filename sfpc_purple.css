@@ -1,0 +1,33 @@
+/* ═══════════════════════════════════════════════
+   sfpc_purple.css — SFPC 사이트의 색 (보라)
+
+   KAIT-CLASS 의 화면은 파랑 램프(--b25 ~ --b900) 변수로 칠해져 있다. 여기서 그 변수만 보라로 바꿔 끼운다.
+   style.css 를 고치지 않으므로 원본을 업데이트해도 그대로 얹힌다. SFPC 사이트일 때만 불린다 (layout.php).
+   주 색(--b600)은 흰 글자가 또렷이 읽히는 짙기로 골랐다 (대비 5.9:1).
+   ═══════════════════════════════════════════════ */
+:root{
+  --b25:#F8F6FE;
+  --b50:#F1EEFC;
+  --b100:#E4DFF9;
+  --b200:#CEC8F4;
+  --b300:#AFA7EB;
+  --b400:#8F85E0;
+  --b500:#7468D2;
+  --b600:#5B4EC2;   /* 주 색 */
+  --b700:#473BA0;
+  --b800:#32287A;
+  --b900:#1E1650;
+  /* 글자 · 선도 같은 색조로 */
+  --ink:#17122B;
+  --ink-2:#514A72;
+  --ink-3:#8780A6;
+  --line:#DDD8EF;
+  --line-2:#ECE9F7;
+}
+/* 변수 밖에 직접 적혀 있던 파랑 */
+input:focus, select:focus, textarea:focus{box-shadow:0 0 0 3px rgba(91,78,194,.16)}
+.edframe.focus{box-shadow:0 0 0 3px rgba(91,78,194,.16)}
+.pchip:hover, .pchip:focus-visible{background:#F3F0FD}
+.sfpc-aboutlink{background:#F3F0FD}
+.sfpc-ask .sfpc-flag.k-ops{background:#EFECFC; color:#4A3EA6}
+.sfpc-ask-thread .m.staff{background:#EFECFC; border-color:#CFC9F2}

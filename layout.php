@@ -187,6 +187,9 @@ function page_head(array $o): void {
 <link rel="icon" href="<?= $fav ?>">
 <?php endif; ?>
 <link rel="stylesheet" href="<?= asset('style.css', $root) ?>">
+<?php if (sfpc_site()): /* [SFPC] 사이트 색을 보라로 — 파랑 램프(--b25 ~ --b900)를 보라 램프로 바꿔 끼운다. 첫 화면 · 대회 안내의 보라와 같은 계열 (11/29) */ ?>
+<link rel="stylesheet" href="<?= asset('sfpc_purple.css', $root) ?>">
+<?php endif; ?>
 <script>window.API = <?= json_encode($root . 'api.php') ?>;</script>
 </head>
 <body>
