@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 18;
+const SFPC_SCHEMA = 19;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -339,6 +339,13 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
   db()->exec("CREATE TABLE IF NOT EXISTS sfpc_seen(
     user_id INTEGER PRIMARY KEY, first_at TEXT NOT NULL, last_at TEXT NOT NULL, page TEXT NOT NULL DEFAULT '')");
   db()->exec("CREATE INDEX IF NOT EXISTS idx_sfpc_seen_last ON sfpc_seen(last_at)");
+  /* 19 — 운영지원팀의 운영 계정 둘. 교육팀 · 문항 제작팀 계정처럼 비밀번호 없이 만든다 — 운영 > 회원에서 정해야 로그인할 수 있다. */
+  foreach (['sfpchelp1' => '운영지원팀 1', 'sfpchelp2' => '운영지원팀 2'] as $login => $name) {
+    if (!db()->query("SELECT 1 FROM users WHERE login_id = " . db()->quote($login))->fetchColumn()) {
+      db()->prepare("INSERT INTO users(login_id, pw_hash, name, role, group_id, source, approved, created_at) VALUES(?,?,?,'admin',NULL,'sfpc_staff',1,?)")
+          ->execute([$login, '!', $name, now()]);
+    }
+  }
   /* 학교 목록이 비어 있으면 함께 넣어 둔 목록으로 채운다 — 설치만 하면 학교 찾기가 바로 된다 */
   if ((int)db()->query("SELECT COUNT(*) FROM sfpc_schools")->fetchColumn() === 0 && sfpc_schools_load_bundled() > 0) {
     setting_set('sfpc_schools_at', now());
