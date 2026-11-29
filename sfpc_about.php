@@ -90,7 +90,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
         <div class="abx-box">
           <p class="cap">CLASS · 참가 구분</p>
           <div class="cls"><b class="p">정식참가자</b><span>일반고 학생<br>'공부하기'를 수료한 중학생</span></div>
-          <div class="cls"><b class="o">시범참가자</b><span>그 밖의 중학생<br>특목 · 특성화 · 자사고 등 학생<br>교사 · 예비교사</span></div>
+          <div class="cls"><b class="o">시범참가자</b><span>그 밖의 중학생<br>특목 · 특성화고 학생<br>교사 · 예비교사</span></div>
           <p class="note">누구나 대회에 똑같이 참가합니다. 스코어보드에만 따로 표시됩니다.</p>
         </div>
       </div>

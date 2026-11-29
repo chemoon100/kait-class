@@ -58,7 +58,7 @@ const SFPC_SCHOOLS_SOURCE = '공공데이터포털 전국초중등학교위치�
 const SFPC_CATS = [
   'middle'     => ['code' => '01', 'label' => '중학교',               'kind' => 'student', 'level' => 'middle', 'track' => 'observer'],
   'general'    => ['code' => '02', 'label' => '일반고',               'kind' => 'student', 'level' => 'high',   'track' => 'participant'],
-  'special'    => ['code' => '03', 'label' => '특목/특성화/자사고 등', 'kind' => 'student', 'level' => 'high',   'track' => 'observer'],
+  'special'    => ['code' => '03', 'label' => '특목/특성화고',         'kind' => 'student', 'level' => 'high',   'track' => 'observer'],
   'teacher'    => ['code' => '04', 'label' => '교사',                 'kind' => 'teacher', 'level' => 'any',    'track' => 'observer'],
   'preteacher' => ['code' => '05', 'label' => '예비교사',             'kind' => 'teacher', 'level' => '',       'track' => 'observer'],
 ];
@@ -861,7 +861,7 @@ function sfpc_about_default(): string {
   $md .= "## 참가 대상과 구분\n\n";
   $md .= "전국의 중 · 고등학생, 현직 정보 교사, 사범대 컴퓨터교육과 재학생 · 졸업생이 참가할 수 있습니다.\n\n";
   $md .= "- **정식참가자** — 일반고 학생, '공부하기'를 수료한 중학생\n";
-  $md .= "- **시범참가자** — 그 밖의 중학생, 특목 · 특성화 · 자사고 등 학생, 교사 · 예비교사\n\n";
+  $md .= "- **시범참가자** — 그 밖의 중학생, 특목 · 특성화고 학생, 교사 · 예비교사\n\n";
   $md .= "시범참가자도 대회에 똑같이 참가합니다. 스코어보드에는 정식참가자와 따로 표시됩니다.\n\n";
   $md .= "## 팀 구성\n\n";
   $md .= "- **학생 팀** — 학생 2~4명과 지도교사 1명(소속 학교 정보 선생님). 신청은 지도교사가 합니다.\n";
