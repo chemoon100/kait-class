@@ -26,15 +26,23 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 17;
+const SFPC_SCHEMA = 18;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
 
-/* 16개 시도 — 접수 화면에 이 순서로 나온다.
-   2026년 7월 1일 광주광역시와 전라남도가 전남광주통합특별시로 합쳐져 17개에서 16개가 되었다. */
-const SFPC_REGIONS = ['서울','부산','대구','인천','대전','울산','세종','경기',
-                      '강원','충북','충남','전북','전남광주','경북','경남','제주'];
+/* 17개 지역 — 접수 화면에 이 순서로 나온다.
+   2026년 7월 1일 광주광역시와 전라남도가 전남광주통합특별시로 합쳐졌지만, 접수에서는 광주 · 전남을 나눠 받는다 (11/29 정함).
+   교육청은 하나여도 교원 선발 · 인사와 지역 연구회는 아직 따로 움직인다. 나눠 받은 것을 합쳐 세기는 쉽고, 거꾸로는 어렵다. */
+const SFPC_REGIONS = ['서울','부산','대구','인천','광주','대전','울산','세종','경기',
+                      '강원','충북','충남','전북','전남','경북','경남','제주'];
+/* 전남광주통합특별시의 주소를 보고 광주 / 전남을 가른다 — 옛 광주광역시의 다섯 구는 시 이름 바로 뒤에 구가 온다
+   ('전남광주통합특별시 북구 …'). 전남은 시 · 군이 온다 ('전남광주통합특별시 순천시 …'). */
+function sfpc_gj_split(string $addr): string {
+  $p = preg_split('/\s+/u', trim($addr)) ?: [];
+  if (isset($p[0]) && mb_substr($p[0], 0, 2) === '광주') return '광주';
+  return in_array($p[1] ?? '', ['동구', '서구', '남구', '북구', '광산구'], true) ? '광주' : '전남';
+}
 
 /* 저장소에 함께 넣어 둔 전국 중 · 고등학교 목록 (운영 중인 학교만).
    출처: 공공데이터포털 '전국초중등학교위치표준데이터' (한국교육시설안전원), 2026-10-01 기준.
@@ -213,9 +221,13 @@ require_once __DIR__ . '/sfpc_mail.php';   /* 메일 보내기 · 지도교사 �
 /* 요청마다 CREATE TABLE 을 돌리지 않게, 설정에 적어 둔 버전과 다를 때만 */
 if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
   sfpc_ensure_schema(db());
-  /* 2 — 광주 · 전남이 전남광주로 합쳐졌다. 먼저 받아 둔 팀과 학교의 지역 이름을 맞춘다. */
-  db()->exec("UPDATE sfpc_teams   SET region = '전남광주' WHERE region IN ('광주', '전남')");
-  db()->exec("UPDATE sfpc_schools SET region = '전남광주' WHERE region IN ('광주', '전남')");
+  /* 2 → 18 — 한때 '전남광주' 하나로 받았다. 다시 광주 · 전남으로 나눈다: 학교는 주소로, 팀은 고른 학교를 따라.
+     학교를 직접 입력해 주소를 모르는 팀은 전남으로 두고 운영 화면에서 고친다. */
+  foreach (db()->query("SELECT id, addr FROM sfpc_schools WHERE region = '전남광주'")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    db()->prepare("UPDATE sfpc_schools SET region = ? WHERE id = ?")->execute([sfpc_gj_split((string)$r['addr']), $r['id']]);
+  }
+  db()->exec("UPDATE sfpc_teams SET region = COALESCE((SELECT s.region FROM sfpc_schools s WHERE s.id = sfpc_teams.school_id), '전남') WHERE region = '전남광주'");
+  if (setting('sfpc_host_region') === '전남광주') setting_set('sfpc_host_region', '전남');
   /* 4 — 팀 계정의 비밀번호를 마지막으로 정한 때. 비어 있으면 아직 비밀번호가 없다(로그인할 수 없다). */
   if (!in_array('account_pw_at', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
     db()->exec("ALTER TABLE sfpc_teams ADD COLUMN account_pw_at TEXT NOT NULL DEFAULT ''");
@@ -730,17 +742,17 @@ function sfpc_clean(string $s, int $max): string {
 function sfpc_school_count(): int { return (int)col("SELECT COUNT(*) FROM sfpc_schools"); }
 
 /* '서울특별시' · '강원특별자치도교육청' · '충청북도' 같은 이름을 '서울' · '강원' · '충북' 으로.
-   광주 · 전남은 옛 이름으로 적혀 있어도 '전남광주' 로 모은다. */
-function sfpc_region_short(string $s): string {
+   전남광주통합특별시(교육청)는 주소를 알아야 광주 / 전남을 가를 수 있다 — $addr 를 같이 준다. */
+function sfpc_region_short(string $s, string $addr = ''): string {
   $s = trim($s);
   $map = ['충청북' => '충북', '충청남' => '충남', '전라북' => '전북', '전북특' => '전북',
-          '전라남' => '전남광주', '전남광' => '전남광주', '광주광' => '전남광주',
+          '전라남' => '전남', '광주광' => '광주',
           '경상북' => '경북', '경상남' => '경남', '강원특' => '강원',
           '제주특' => '제주', '세종특' => '세종'];
   $head3 = function_exists('mb_substr') ? mb_substr($s, 0, 3) : substr($s, 0, 9);
+  if ($head3 === '전남광') return sfpc_gj_split($addr !== '' ? $addr : $s);
   if (isset($map[$head3])) return $map[$head3];
   $head2 = function_exists('mb_substr') ? mb_substr($s, 0, 2) : substr($s, 0, 6);
-  if ($head2 === '광주' || $head2 === '전남') return '전남광주';
   return in_array($head2, SFPC_REGIONS, true) ? $head2 : '';
 }
 /** '중학교' → middle, '고등학교' → high, 그 밖은 '' (목록에 넣지 않는다) */
@@ -752,7 +764,7 @@ function sfpc_level_of(string $kind): string {
 }
 /* 학교 한 줄을 넣거나 고친다. 넣었으면 true */
 function sfpc_school_put(PDO $d, string $code, string $name, string $regionRaw, string $kindRaw, string $hsType, string $addr): bool {
-  $region = sfpc_region_short($regionRaw);
+  $region = sfpc_region_short($regionRaw, $addr);
   $level  = sfpc_level_of($kindRaw);
   $name   = trim($name);
   if ($region === '' || $level === '' || $name === '') return false;
