@@ -30,7 +30,9 @@ function sfpc_admin_filter(): array {
     'status'   => (string)($_GET['status'] ?? 'submitted'),
     'flag'     => (string)($_GET['flag'] ?? ''),
     'q'        => sfpc_clean((string)($_GET['q'] ?? ''), 30),
+    'day'      => (string)($_GET['day'] ?? ''),          /* 접수한 날 (YYYY-MM-DD) — 접수 현황의 날짜별 표에서 넘어온다 */
   ];
+  if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['day'])) { $where[] = "substr(t.created_at, 1, 10) = ?"; $args[] = $f['day']; } else $f['day'] = '';
   if (in_array($f['region'], SFPC_REGIONS, true)) { $where[] = "t.region = ?";   $args[] = $f['region']; } else $f['region'] = '';
   if (isset(SFPC_CATS[$f['category']]))           { $where[] = "t.category = ?"; $args[] = $f['category']; } else $f['category'] = '';
   if (isset(SFPC_STATUS_NAME[$f['status']]))      { $where[] = "t.status = ?";   $args[] = $f['status']; } else $f['status'] = 'all';
@@ -661,6 +663,81 @@ sfpc_css('../');
       <a href="?tab=teams&flag=manual">확인하기</a></p>
   <?php endif; ?>
 
+  <?php
+  /* ── 날짜별 접수와 그날의 움직임 — 운영지원팀이 날마다 새로 들어온 팀 · 수정 · 취소를 한눈에 본다. 읽기만 한다.
+        변경 기록(sfpc_log)에서 센다: create 새 접수 · edit 지도교사 수정 · admin 운영진 수정 · cancel 취소 · restore 다시 접수 */
+  $ACT = ['create' => '새 접수', 'edit' => '수정', 'admin' => '운영진 수정', 'cancel' => '취소', 'restore' => '다시 접수'];
+  $today = date('Y-m-d'); $yday = date('Y-m-d', time() - 86400);
+  $dsel  = (string)($_GET['day'] ?? '');
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dsel)) $dsel = '';
+  $byDay = [];
+  foreach (all("SELECT substr(created_at, 1, 10) AS d, action, COUNT(*) AS n, COUNT(DISTINCT team_id) AS teams FROM sfpc_log
+                WHERE contest = ? AND team_id IS NOT NULL AND action IN ('create','edit','admin','cancel','restore')
+                GROUP BY d, action", [SFPC_CONTEST]) as $r) $byDay[$r['d']][$r['action']] = [(int)$r['n'], (int)$r['teams']];
+  $days = [];
+  for ($i = 0; $i < 14; $i++) $days[] = date('Y-m-d', time() - 86400 * $i);
+  if ($dsel !== '' && !in_array($dsel, $days, true)) $days[] = $dsel;
+  $cumAt = fn(string $d) => (int)col("SELECT COUNT(*) FROM sfpc_teams WHERE contest = ? AND status = 'submitted' AND substr(created_at, 1, 10) <= ?", [SFPC_CONTEST, $d]);
+  $wd = ['일', '월', '화', '수', '목', '금', '토'];
+  /* 아래 목록: 날짜를 골랐으면 그날 것 모두, 아니면 가장 최근 40건 */
+  $mvArgs = [SFPC_CONTEST]; $mvWhere = '';
+  if ($dsel !== '') { $mvWhere = " AND substr(l.created_at, 1, 10) = ?"; $mvArgs[] = $dsel; }
+  $moves = all("SELECT l.id, l.team_id, l.action, l.detail, l.actor_name, l.by_admin, l.created_at,
+                       t.team_name, t.region, t.category, t.school_name, t.status, c.name AS coach_name
+                FROM sfpc_log l JOIN sfpc_teams t ON t.id = l.team_id LEFT JOIN sfpc_coaches c ON c.user_id = t.coach_user_id
+                WHERE l.contest = ? AND l.action IN ('create','edit','admin','cancel','restore')" . $mvWhere . "
+                ORDER BY l.id DESC" . ($dsel === '' ? " LIMIT 40" : ""), $mvArgs);
+  $n1 = fn(string $d, string $a) => $byDay[$d][$a][0] ?? 0;
+  ?>
+  <div class="sec" id="daily">
+    <h2>날짜별 접수</h2>
+    <p class="desc">오늘 새로 들어온 팀 <b><?= $n1($today, 'create') ?></b> · 수정 <b><?= $n1($today, 'edit') + $n1($today, 'admin') ?></b>건 · 취소 <b><?= $n1($today, 'cancel') ?></b>
+      <span class="muted">(어제 새 팀 <?= $n1($yday, 'create') ?> · 수정 <?= $n1($yday, 'edit') + $n1($yday, 'admin') ?>건 · 취소 <?= $n1($yday, 'cancel') ?>)</span>.
+      날짜를 누르면 그날의 움직임만 아래에 나옵니다. 최근 14일을 보여 줍니다.</p>
+    <div class="scrollx" style="display:inline-block; max-width:100%"><table class="sfpc-grid sfpc-daily" style="min-width:0">
+      <thead><tr><th>날짜</th><th>새 접수</th><th>수정</th><th>취소</th><th>다시 접수</th><th>그날까지 접수 팀</th><th></th></tr></thead>
+      <tbody>
+      <?php foreach ($days as $d):
+        $c = $n1($d, 'create'); $e = $n1($d, 'edit') + $n1($d, 'admin'); $x = $n1($d, 'cancel'); $re = $n1($d, 'restore');
+        if (!$c && !$e && !$x && !$re && $d !== $today && $d !== $yday && $d !== $dsel) continue;   /* 아무 일 없던 날은 줄이지만 오늘 · 어제는 늘 보인다 */ ?>
+        <tr class="<?= $d === $dsel ? 'host' : '' ?>">
+          <td><a href="?tab=summary&amp;day=<?= h($d) ?>#daily"><?= h(substr($d, 5)) ?>(<?= $wd[(int)date('w', strtotime($d))] ?>)</a><?= $d === $today ? ' <span class="sfpc-flag">오늘</span>' : ($d === $yday ? ' <span class="sfpc-flag" style="opacity:.7">어제</span>' : '') ?></td>
+          <td class="<?= $c ? '' : 'z' ?>"><?= $c ? '<b>' . $c . '</b>팀' : '·' ?></td>
+          <td class="<?= $e ? '' : 'z' ?>"><?= $e ? $e . '건' : '·' ?></td>
+          <td class="<?= $x ? '' : 'z' ?>"><?= $x ? $x . '팀' : '·' ?></td>
+          <td class="<?= $re ? '' : 'z' ?>"><?= $re ? $re . '팀' : '·' ?></td>
+          <td><?= $cumAt($d) ?>팀</td>
+          <td><?php if ($c): ?><a class="btn sm" href="?tab=teams&amp;status=all&amp;day=<?= h($d) ?>">그날 접수한 팀</a><?php endif; ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:22px 0 8px; font-size:15px"><?= $dsel !== '' ? h(substr($dsel, 5)) . ' 의 움직임 ' . count($moves) . '건' : '최근 움직임' ?>
+      <?php if ($dsel !== ''): ?><a class="btn sm" href="?tab=summary#daily" style="margin-left:8px">최근 것 보기</a><?php endif; ?></h3>
+    <?php if (!$moves): ?>
+      <div class="empty" style="padding:24px 20px"><?= $dsel !== '' ? '이날은 접수 · 수정 · 취소가 없습니다.' : '아직 접수된 팀이 없습니다.' ?></div>
+    <?php else: ?>
+      <div class="scrollx" style="border:0"><table class="list sfpc-moves">
+        <thead><tr><th>때</th><th>무엇</th><th>팀</th><th>지역 · 구분 · 학교</th><th>지도교사</th><th>내용</th></tr></thead>
+        <tbody>
+        <?php foreach ($moves as $m): $isToday = substr((string)$m['created_at'], 0, 10) === $today; ?>
+          <tr>
+            <td class="num small" style="white-space:nowrap"><?= h(substr((string)$m['created_at'], 5, 11)) ?><?= $isToday ? ' <span class="sfpc-flag">오늘</span>' : '' ?></td>
+            <td style="white-space:nowrap"><span class="sfpc-flag mv-<?= h($m['action']) ?>"><?= h($ACT[$m['action']] ?? $m['action']) ?></span></td>
+            <td><a href="?tab=teams&amp;status=all&amp;q=<?= rawurlencode((string)$m['team_name']) ?>"><b><?= h((string)$m['team_name']) ?></b></a>
+              <?php if ($m['status'] !== 'submitted'): ?><span class="small muted">(지금 <?= h(SFPC_STATUS_NAME[$m['status']] ?? $m['status']) ?>)</span><?php endif; ?></td>
+            <td class="small"><?= h($m['region'] . ' · ' . (SFPC_CATS[$m['category']]['label'] ?? '') . ' · ' . $m['school_name']) ?></td>
+            <td class="small"><?= h((string)$m['coach_name']) ?></td>
+            <td class="small muted"><?= $m['action'] === 'create' ? '' : nl2br(h(mb_strimwidth((string)$m['detail'], 0, 160, '…'))) ?><?= (int)$m['by_admin'] && $m['action'] !== 'admin' ? ' <span class="sfpc-flag">운영진 ' . h((string)$m['actor_name']) . '</span>' : '' ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+      <?php if ($dsel === ''): ?><p class="small muted" style="margin:8px 0 0">가장 최근 40건입니다. 그 앞의 것은 날짜를 누르거나 <a href="?tab=log">변경 기록</a>에서 봅니다.</p><?php endif; ?>
+    <?php endif; ?>
+  </div>
+
   <div class="sec">
     <h2>지역 · 참가 구분별</h2>
     <p class="desc">취소 · 반려한 팀은 빼고 셉니다.</p>
@@ -734,6 +811,7 @@ sfpc_css('../');
       <option value="onsite"<?= $f['flag'] === 'onsite' ? ' selected' : '' ?>>오프라인 참가</option>
       <option value="manual"<?= $f['flag'] === 'manual' ? ' selected' : '' ?>>학교 직접 입력</option>
     </select>
+    <input type="date" name="day" value="<?= h($f['day']) ?>" aria-label="접수한 날" title="접수한 날로 거르기" style="max-width:160px">
     <input type="text" name="q" value="<?= h($f['q']) ?>" placeholder="팀명 · 학교 · 이름">
     <button class="btn" type="submit">찾기</button>
     <span style="flex:1"></span>

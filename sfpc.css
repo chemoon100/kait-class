@@ -788,3 +788,10 @@ body:has(.abx) .foot-in b{color:#fff}
 .apx-sched .go{font:500 14.5px/1.5 var(--sans); color:var(--gold); text-align:right}
 @media(max-width:820px){ .apx-pick{grid-template-columns:1fr} .apx-pick b{font-size:22px}
   .apx-sched li > span{flex-direction:column; gap:4px} .apx-sched .dots{display:none} .apx-sched .go{text-align:left} }
+
+/* ── 운영 > 접수 현황: 날짜별 접수와 움직임 ── */
+.sfpc-daily td, .sfpc-daily th{white-space:nowrap}
+.sfpc-moves td{vertical-align:top}
+.sfpc-flag.mv-create{background:#E3F6EE; color:#0B6B4F; border-color:#BFE8D8}
+.sfpc-flag.mv-cancel{background:#FCEBEB; color:#A32D2D; border-color:#F2C9C9}
+.sfpc-flag.mv-restore{background:#FFF4DC; color:#8A5A00; border-color:#F3DFAE}
