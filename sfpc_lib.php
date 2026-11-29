@@ -865,7 +865,14 @@ function sfpc_about_default(): string {
   $md .= "3. **준비하기** — 본 대회와 같은 화면에서 미리 해 보는 모의 대회입니다.\n";
   $md .= "4. **도전하기** — 본 대회입니다. 결과는 스코어보드에서 봅니다.\n\n";
   $md .= "## 지난 SFPC\n\n";
-  $md .= "[2021 제주](https://sfpc.kr/2021sfpc/) · [2022 경북](https://sfpc.kr/2022sfpc/) · [2023 전북](https://sfpc.kr/2023sfpc/) · [2024 충남](https://sfpc.kr/2024sfpc/) 스코어보드를 볼 수 있습니다. 기출 문항과 해설 영상은 [한국정보교사연합회 누리집](https://www.kait.re.kr/sfpc-history)에 있습니다.\n\n";
+  $md .= "- **스코어보드**: [2021 제주](https://sfpc.kr/2021sfpc/) · [2022 경북](https://sfpc.kr/2022sfpc/) · [2023 전북](https://sfpc.kr/2023sfpc/) · [2024 충남](https://sfpc.kr/2024sfpc/) · [2025 세종 (영상)](https://youtu.be/N0jy7OsP4pY)\n";
+  $md .= "- **기출 문항과 해설**: [연도별 기출 문항 · 해설 영상](https://www.kait.re.kr/sfpc-history) (2021~2025)\n\n";
+  $md .= "## 영상과 자료\n\n";
+  $md .= "- [2025 SFPC 세종 스코어보드 · 수상팀 영상](https://youtu.be/N0jy7OsP4pY)\n";
+  $md .= "- [2025 SFPC 도전하기 해설 영상](https://www.youtube.com/playlist?list=PLA3BiFRc9ApkZCxDpIY2RysZ2dPkOGeHb)\n";
+  $md .= "- [2025 SFPC 기출 문항](https://drive.google.com/drive/folders/1HT8arC6Yc4mtItiXFne5u0fjeYD_tK2-?usp=sharing)\n";
+  $md .= "- 대회 스케치 영상 · 중계 영상: [한국정보교사연합회 SFPC 소개](https://www.kait.re.kr/sfpc) · [KAIT 유튜브](https://www.youtube.com/@kaiteachers)\n";
+  $md .= "- 교재: [SFPC와 함께하는 문제 해결 프로그래밍](https://www.kait.re.kr/sfpc교재)\n\n";
   $md .= "## 주최 · 문의\n\n";
   $md .= "- **주최**: 한국정보교사연합회(KAIT)\n";
   if ($contact !== '') $md .= "- **문의**: <{$contact}>\n";
