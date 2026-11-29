@@ -61,7 +61,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
       <h2><i>01</i>일정</h2>
       <ol class="abx-stage">
         <?php foreach ($steps as $i => [$name, $when]): ?>
-          <li><span class="s">STAGE <?= $i ?></span><b><?= h($name) ?></b><span class="w"><?= h($when) ?></span>
+          <li><span class="s"><?= isset($desc[$name]) ? 'STAGE ' . $i : 'INFO' ?></span><b><?= h($name) ?></b><span class="w"><?= h($when) ?></span>
             <?php if (isset($desc[$name])): ?><span class="d"><?= h($desc[$name]) ?></span><?php endif; ?></li>
         <?php endforeach; ?>
       </ol>
