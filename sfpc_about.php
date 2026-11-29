@@ -113,7 +113,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
           <span class="thumb" style="background-image:url('https://i.ytimg.com/vi/N0jy7OsP4pY/hqdefault.jpg')"><i>▶ PLAY</i></span>
           <b>2025 SFPC 세종 · 스코어보드와 수상팀</b></a>
         <a class="abx-video" href="https://www.youtube.com/playlist?list=PLA3BiFRc9ApkZCxDpIY2RysZ2dPkOGeHb" target="_blank" rel="noopener">
-          <span class="thumb t2"><i>▶ PLAY</i></span>
+          <span class="thumb t2" style="background-image:url('https://i.ytimg.com/vi/-PVMEyGjRbE/hqdefault.jpg')"><i>▶ PLAY · 영상 5개</i></span>
           <b>2025 SFPC 도전하기 · 문제 해설 모음</b></a>
       </div>
       <p class="abx-links">
