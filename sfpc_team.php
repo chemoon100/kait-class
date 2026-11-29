@@ -100,7 +100,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   /* 학교 — 목록에서 골랐으면 그 학교의 이름을 쓴다 (화면에서 바꿔 보낸 이름은 믿지 않는다) */
   $school = null;
-  if ($cat && $cat['level'] !== '' && $in['school_id'] > 0) {
+  if ($kind === 'teacher') {
+    /* [SFPC] 교사 · 예비교사 팀은 학교를 받지 않고 지역만 받는다 (11/29 운영 협의회). 여러 지역 선생님이 한 팀이면 대표(신청인)의 지역.
+       학교 이름 자리에는 "충북 교사"처럼 적어 둔다 — 스코어보드와 목록에서 팀명 아래에 그대로 나온다. */
+    $in['school_id'] = 0; $in['manual'] = false;
+    $in['school_name'] = trim($in['region'] . ' ' . ($cat['label'] ?? ''));
+  } elseif ($cat && $cat['level'] !== '' && $in['school_id'] > 0) {
     $school = one("SELECT * FROM sfpc_schools WHERE id = ?", [$in['school_id']]);
     if (!$school) {
       $errs[] = '고른 학교를 찾지 못했습니다. 다시 찾아 주세요.';
@@ -139,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 
   if (!$errs) {
-    $manual = $in['school_id'] > 0 ? 0 : 1;
+    $manual = ($in['school_id'] > 0 || $kind === 'teacher') ? 0 : 1;
     $oldMembers = $team ? sfpc_team_members((int)$team['id']) : [];
     $newId = tx(function (PDO $d) use ($team, $ownerId, $byAdmin, $kind, $in, $cat, $onsite, $canOn, $manual, $members) {
       /* 동의한 때 — 지도교사가 저장할 때만 새로 적는다. 운영진이 고칠 때는 그대로 두고,
@@ -195,7 +200,8 @@ $isPre    = $in['category'] === 'preteacher';
 $canOnUi  = sfpc_can_onsite($kind, $in['region']);
 $onsiteUi = $canOnUi && $in['way'] === 'off';
 $shirtLate = sfpc_shirt_closed() && !($team && (int)$team['onsite']);
-$picked   = $in['school_id'] > 0 && !$isPre;
+$noSchool = $kind === 'teacher';                 /* 교사 · 예비교사 팀은 지역만 */
+$picked   = $in['school_id'] > 0 && !$isPre && !$noSchool;
 $privacy  = trim(sfpc_setting('sfpc_privacy'));
 
 page_head(['title' => SFPC_KIND_NAME[$kind] . ($team ? ' 수정' : ' 신청'), 'root' => '', 'user' => $u, 'nav' => 'sfpc']);
@@ -267,7 +273,8 @@ sfpc_css();
         <?php if ($shirtLate): ?><b>티셔츠 조사가 마감되었습니다.</b> 지금 오프라인으로 접수하거나 바꾸면 기념 티셔츠를 받지 못할 수 있습니다. 사이즈는 적어 주세요.
         <?php else: ?>오프라인 참가 팀에게는 기념 티셔츠를 드립니다. 아래에서 팀원의 상의 사이즈를 함께 골라 주세요.<?php endif; ?></p>
 
-      <div class="field sfpc-school">
+      <?php if ($noSchool): ?><p class="hint" id="regionNote" style="margin:-6px 0 14px">학교는 적지 않습니다. 팀원의 지역이 서로 다르면 <b>대표 선생님(신청인)의 지역</b>을 골라 주세요.</p><?php endif; ?>
+      <div class="field sfpc-school<?= $noSchool ? ' sfpc-hide' : '' ?>">
         <label for="schoolQ" id="schoolLabel"><?= $isPre ? '대학교' : '학교' ?></label>
         <input type="hidden" name="school_id" id="schoolId" value="<?= $picked ? (int)$in['school_id'] : '' ?>">
         <div class="sfpc-picked<?= $picked ? '' : ' sfpc-hide' ?>" id="schoolPicked">
@@ -277,7 +284,7 @@ sfpc_css();
         </div>
         <div id="schoolFind"<?= $picked ? ' class="sfpc-hide"' : '' ?>>
           <input type="text" id="schoolQ" name="school_name" maxlength="40" autocomplete="off"
-                 value="<?= h($in['school_name']) ?>" placeholder="학교 이름을 입력하세요">
+                 value="<?= h($noSchool ? '' : $in['school_name']) ?>" placeholder="학교 이름을 입력하세요">
           <div class="sfpc-hits" id="schoolHits" role="listbox"></div>
           <span class="hint" id="schoolHint"></span>
           <label class="chk" id="manualWrap" style="margin-top:8px">
@@ -341,7 +348,7 @@ sfpc_css();
           <p><b>수집 항목</b></p>
           <?php if ($kind === 'teacher'): /* 교사 · 예비교사 팀은 학년 · 사이즈를 받지 않는다 */ ?>
           <ul><li>신청인(대표자): 이름, 연락처, 이메일</li>
-              <li>팀원: 이름, 소속 학교(대학교)</li></ul>
+              <li>팀원: 이름, 소속 지역</li></ul>
           <?php else: ?>
           <ul><li>지도교사(신청인): 이름, 연락처, 이메일</li>
               <li>팀원: 이름, 학년, 소속 학교, 상의 사이즈(오프라인 참가자)</li></ul>
