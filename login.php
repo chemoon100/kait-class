@@ -75,6 +75,12 @@ page_head(['title' => '로그인', 'root' => '', 'user' => null, 'nav' => '']);
         아이디는 학교에서 받은 것을 씁니다. 비밀번호를 잊었으면 선생님께 말씀하세요.
       <?php endif; ?>
     </p>
+    <?php if (function_exists('sfpc_site') && sfpc_site() && ($sfSt = sfpc_apply_state()) !== 'closed'): /* [SFPC] 계정이 없는 사람은 여기서 바로 접수로 */ ?>
+      <div class="login-join">
+        <p class="small muted">아직 계정이 없으신가요?</p>
+        <a class="btn big" id="loginJoin" href="sfpc.php"><?= $sfSt === 'open' ? '참가 접수하기 →' : '접수 안내 보기 →' ?></a>
+      </div>
+    <?php endif; ?>
     <?php if (setting('signup_on') === '1'): ?>
       <p class="small" style="margin:10px 0 0; text-align:center">
         학교 밖에서 오셨나요? <a href="signup.php">회원가입</a>

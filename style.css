@@ -950,3 +950,8 @@ input[type=tel],input[type=email]{
   width:100%; font:14.5px/1.6 var(--sans); color:var(--ink);
   padding:8px 11px; border:1px solid var(--line); border-radius:7px; background:#fff;
 }
+
+/* [SFPC] 로그인 화면: 계정이 없는 사람을 위한 접수하기 단추 */
+.login-join{margin-top:18px; padding-top:16px; border-top:1px solid var(--line); text-align:center}
+.login-join p{margin:0 0 10px}
+.login-join .btn{display:flex; width:100%; justify-content:center}
