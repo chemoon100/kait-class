@@ -104,7 +104,7 @@ sfpc_css();
   var CSRF = document.createElement('div'); CSRF.innerHTML = <?= json_encode(sfpc_csrf_field()) ?>; var tokIn = CSRF.querySelector('input');
   var cv = document.getElementById('ar'), g = cv.getContext('2d'), btn = document.getElementById('arBtn'), msg = document.getElementById('arMsg'), skip = document.getElementById('arSkip');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var state = 'idle', cnt = <?= (int)$mine ?>, id = 0, t0 = 0, cdAt = 0, hit = 0, lunge = 0, tk = 0, pops = [], down = DONE, TARGET = SEC * 7;
+  var state = 'idle', cnt = <?= (int)$mine ?>, id = 0, t0 = 0, cdAt = 0, hit = 0, lunge = 0, tk = 0, pops = [], TARGET = SEC * 7, down = DONE && cnt >= TARGET;
 
   function post(data) {
     var fd = new FormData(); fd.append(tokIn.name, tokIn.value); for (var k in data) fd.append(k, data[k]);
@@ -138,9 +138,9 @@ sfpc_css();
       state = 'idle';
       if (!j.ok) { msg.textContent = j.error; label(); return; }
       if (j.void) { cnt = 0; msg.textContent = j.min + '번 이하는 기록하지 않습니다. 다시 도전하세요!'; label(); return; }
-      DONE = true; NEXT = j.next; down = true;
+      DONE = true; NEXT = j.next; down = j.cnt >= TARGET;   /* 체력을 다 깎았을 때만 쓰러진다 — 못 깎아도 다음으로는 넘어간다 */
       document.getElementById('r1').textContent = j.cnt; document.getElementById('rs').textContent = j.total;
-      msg.textContent = j.cnt + '회! 보스를 물리쳤습니다. 우리 팀 합계는 ' + j.total + '회입니다.';
+      msg.textContent = j.cnt + '회! ' + (j.cnt >= TARGET ? '보스를 물리쳤습니다.' : '시간 종료 — 보스가 버텼지만 길은 열렸습니다. (' + TARGET + '회면 쓰러집니다)') + ' 우리 팀 합계는 ' + j.total + '회입니다.';
       label(); btn.focus();
     }).catch(function () { state = 'play'; msg.textContent = '기록을 보내지 못했습니다. 다시 보내는 중…'; setTimeout(function () { finish(false); }, 1500); });
   }
@@ -171,7 +171,6 @@ sfpc_css();
     if (state === 'count') { var c = 3 - Math.floor((now - cdAt) / 1000); if (c <= 0) { state = 'play'; t0 = now; label(); } else text(String(c), 500, 230, 120, '#FAC775'); }
     if (state === 'play' || state === 'sending') { left = Math.max(0, SEC - (now - t0) / 1000); if (state === 'play' && left <= 0) finish(false); }
     hp = Math.max(0, 1 - cnt / TARGET);
-    if (DONE && state === 'idle') hp = 0;
     /* 체력 막대 — 보기용이다. 0 이 되어도 계속 셀 수 있다 */
     g.fillStyle = '#2A2150'; g.fillRect(560, 40, 380, 18); g.fillStyle = hp > .3 ? '#E24B4A' : '#EF9F27'; g.fillRect(560, 40, 380 * hp, 18);
     text(down ? 'OVERKILL!' : 'BOSS HP', 940, 30, 14, down ? '#FAC775' : '#AFA9EC', 'right');

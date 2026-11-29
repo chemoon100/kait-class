@@ -522,7 +522,7 @@ function sfpc_pw_eye(): void { ?>
   document.querySelectorAll('input[type=password]').forEach(function (inp) {
     var wrap = document.createElement('span'); wrap.className = 'sfpc-pw';
     inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'sfpc-pw-eye';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'sfpc-pw-eye'; b.tabIndex = -1;
     function set(show) {
       inp.type = show ? 'text' : 'password'; b.innerHTML = show ? OFF : EYE;
       b.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기'); b.title = b.getAttribute('aria-label');

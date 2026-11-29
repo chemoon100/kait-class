@@ -119,7 +119,8 @@ sfpc_css();
       <div class="sfpc-team-h">
         <h2><?= h($t['team_name']) ?></h2>
         <?= sfpc_status_badge($t) ?>
-        <span class="sfpc-no" title="접수 번호"><?= h(sfpc_team_no($t)) ?></span>
+        <?php if ($t['status'] === 'submitted'): ?><span class="sfpc-flag tr-<?= h($t['track']) ?>"><?= h(SFPC_TRACK_NAME[$t['track']] ?? '') ?></span><?php endif; ?>
+        <span class="sfpc-no">접수번호 <b><?= h(sfpc_team_no($t)) ?></b></span>
         <span class="grow"></span>
         <?php if ($canEdit && $t['status'] === 'submitted'): ?>
           <a class="btn sm" href="sfpc_team.php?id=<?= (int)$t['id'] ?>">수정</a>
@@ -145,9 +146,13 @@ sfpc_css();
       <?php endif; ?>
       <p class="meta">
         <?= h($t['region']) ?> · <?= h(SFPC_CATS[$t['category']]['label'] ?? $t['category']) ?> · <?= h($t['school_name']) ?>
-        · <?= h(SFPC_TRACK_NAME[$t['track']] ?? '') ?>
         · <?= (int)$t['onsite'] ? '오프라인(대회장) 참가' : '온라인 참가' ?>
       </p>
+      <?php if ($t['status'] === 'submitted' && $t['track'] === 'observer' && $t['category'] === 'middle'): ?>
+        <p class="sfpc-trnote">지금은 <b>시범참가자</b>입니다. '공부하기'를 수료하면 <b>정식참가자</b>가 됩니다.</p>
+      <?php elseif ($t['status'] === 'submitted' && $t['track'] === 'observer'): ?>
+        <p class="sfpc-trnote"><b>시범참가자</b>는 대회에 똑같이 참가하고, 스코어보드에는 정식참가자와 따로 표시됩니다.</p>
+      <?php endif; ?>
       <p class="mem">
         <?php foreach ($members as $m): ?>
           <span><?= h($m['name']) ?><?= $m['grade'] ? ' <span class="muted small">' . (int)$m['grade'] . '학년</span>' : '' ?><?= ((int)$t['onsite'] && $m['shirt'] !== '') ? ' <span class="muted small">' . h($m['shirt']) . '</span>' : '' ?></span>

@@ -179,7 +179,8 @@ sfpc_css();
     </div>
     <div class="field">
       <label for="jemail">이메일</label>
-      <input type="email" id="jemail" name="email" autocomplete="email" maxlength="100" required value="<?= h($in['email']) ?>">
+      <input type="email" id="jemail" name="email" autocomplete="email" maxlength="100" required list="jemailList" value="<?= h($in['email']) ?>">
+      <datalist id="jemailList"></datalist>
       <span class="hint">대회 안내를 이 주소로 보냅니다. 자주 확인하는 주소를 적어 주세요</span>
     </div>
     <div class="field">
@@ -201,6 +202,36 @@ sfpc_css();
         else                    { m.textContent = '같은 주소를 한 번 더 적어 주세요 (붙여 넣지 말고 직접)'; m.style.color = ''; }
       }
       a.addEventListener('input', chk); b.addEventListener('input', chk); chk();
+
+      /* 이메일: @ 뒤를 치기 시작하면 자주 쓰는 도메인을 자동 완성으로 보여 준다 (고르지 않고 끝까지 쳐도 된다).
+         '이메일 확인' 칸에는 붙이지 않는다 — 거기는 직접 한 번 더 치는 것이 목적이다. */
+      var DOMS = ['naver.com', 'gmail.com', 'daum.net', 'hanmail.net', 'kakao.com', 'nate.com', 'korea.kr', 'outlook.com', 'icloud.com'];
+      var dl = document.getElementById('jemailList');
+      a.addEventListener('input', function () {
+        var v = a.value, at = v.indexOf('@'), html = '';
+        if (at > 0 && v.indexOf('@', at + 1) < 0) {
+          var local = v.slice(0, at), d = v.slice(at + 1).toLowerCase();
+          DOMS.forEach(function (x) { if (x.indexOf(d) === 0 && x !== d) html += '<option value="' + (local + '@' + x).replace(/[&<>"]/g, '') + '">'; });
+        }
+        dl.innerHTML = html;
+      });
+
+      /* 연락처: 숫자만 쳐도 010-1234-5678 모양으로. 지우는 중에는 건드리지 않는다 */
+      var ph = document.getElementById('jphone');
+      function hyphen(s) {
+        var n = s.replace(/\D/g, '').slice(0, 11), h = n.indexOf('02') === 0 ? 2 : 3;
+        if (n.length <= h) return n;
+        var rest = n.slice(h), tail = rest.length > 7 ? 4 : 3;
+        if (rest.length <= tail) return n.slice(0, h) + '-' + rest;
+        var mid = rest.length > 7 ? rest.slice(0, 4) : rest.slice(0, rest.length - Math.min(4, rest.length - 3));
+        return n.slice(0, h) + '-' + mid + '-' + rest.slice(mid.length);
+      }
+      ph.addEventListener('input', function (e) {
+        if (e.inputType && e.inputType.indexOf('delete') === 0) return;
+        var atEnd = ph.selectionStart === ph.value.length, v = hyphen(ph.value);
+        if (v !== ph.value && atEnd) ph.value = v;
+      });
+      ph.addEventListener('blur', function () { if (/\d/.test(ph.value)) ph.value = hyphen(ph.value); });
     })();
     </script>
     <div style="position:absolute; left:-9999px" aria-hidden="true">

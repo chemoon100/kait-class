@@ -226,6 +226,7 @@ sfpc_css();
       <div class="sfpc-ro">
         <span>이름 <b><?= h($owner['name'] ?? '') ?></b></span>
         <span>연락처 <b><?= h($owner['phone'] ?? '') ?></b></span>
+        <?php if (($owner['email'] ?? '') !== ''): ?><span>이메일 <b><?= h($owner['email']) ?></b></span><?php endif; ?>
         <?php if (!$byAdmin): ?><a class="btn sm" href="sfpc_join.php?next=sfpc_teams.php">내 정보 수정</a><?php endif; ?>
       </div>
     </fieldset>
