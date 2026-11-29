@@ -123,7 +123,7 @@ sfpc_preview_bar();
         <div class="abx-box">
           <p class="cap">CLASS · 참가 구분</p>
           <div class="cls"><b class="p">정식참가자</b><span>일반고 학생<br>'공부하기'를 수료한 중학생</span></div>
-          <div class="cls"><b class="o">시범참가자</b><span>그 밖의 중학생<br>특목 · 특성화고 학생<br>교사 · 예비교사</span></div>
+          <div class="cls"><b class="o">시범참가자</b><span>그 밖의 중학생<br>특목/특성화고<br>교사 · 예비교사</span></div>
         </div>
         <div class="abx-box">
           <p class="cap">WHERE · 참가 방법</p>

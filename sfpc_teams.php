@@ -151,7 +151,7 @@ sfpc_css();
       <?php if ($t['status'] === 'submitted' && $t['track'] === 'observer' && $t['category'] === 'middle'): ?>
         <p class="sfpc-trnote">지금은 <b>시범참가자</b>입니다. '공부하기'를 수료하면 <b>정식참가자</b>가 됩니다.</p>
       <?php elseif ($t['status'] === 'submitted' && $t['track'] === 'observer'): ?>
-        <p class="sfpc-trnote"><b>시범참가자</b>는 대회에 똑같이 참가하고, 스코어보드에는 정식참가자와 따로 표시됩니다.</p>
+        <p class="sfpc-trnote"><b>시범참가자</b>는 대회에 똑같이 참가하지만, 스코어보드에는 정식참가자만 표시됩니다.</p>
       <?php endif; ?>
       <p class="mem">
         <?php foreach ($members as $m): ?>
