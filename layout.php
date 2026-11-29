@@ -310,7 +310,11 @@ function pager(int $page, int $pages, string $param = 'p'): string {
      Pretendard(OFL 1.1) · CodeMirror(MIT) · Parsedown(MIT) 은
      모두 저작권 표시를 요구하고, Judge0 는 GPL 이다.
      지울 수 있게 만들면 라이선스를 어기는 길을 열어 주는 셈이 된다. */
-function page_foot(string $root = ''): void {
+function page_foot(string $root = '', bool $bare = false): void {
+  /* [SFPC] $bare — 꼬리말 없이 문서만 닫는다. SFPC 첫 화면(sfpc_landing.php)만 쓴다:
+     화면 전체를 한 장으로 채우려고, 저작권자(KAIT · 문광식)의 허락을 받아 첫 화면에서만 뺐다 (2026-11-29).
+     다른 모든 화면의 꼬리말 표기는 그대로 둔다 — 다른 곳에서 이 인자를 쓰지 말 것. */
+  if ($bare) { echo "</body>\n</html>\n"; return; }
   $extra = trim(setting('footer_extra'));
   ?>
 <footer class="foot">

@@ -644,3 +644,103 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .sfpc-about-md p{line-height:1.75; margin:8px 0}
 .sfpc-about-go{margin:30px 0 10px; text-align:center}
 .sfpc-aboutlink{margin:0 0 22px; padding:12px 16px; background:#F2F5FC; border-radius:8px; font-size:14.5px}
+
+/* ── 대회 안내 (sfpc_about.php) — 첫 화면과 같은 보라 · 픽셀 느낌 ─────────
+   둥근 카드를 쓰지 않는다. 선과 점, 고정폭 글자로 게임 설명서처럼. 본문 글은 읽기 쉽게 기본 글꼴 그대로. */
+.abx{--bg:#140A24; --violet:#7F77DD; --vsoft:#CECBF6; --vdim:#3A2D63; --teal:#5DCAA5; --gold:#FAC775; --px:'Galmuri11', var(--mono, ui-monospace, monospace);
+  background-color:var(--bg); color:#E9E6FB;
+  background-image:linear-gradient(rgba(127,119,221,.11) 1px, transparent 1px), linear-gradient(90deg, rgba(93,202,165,.07) 1px, transparent 1px);
+  background-size:48px 48px}
+.abx-in{max-width:920px; margin:0 auto; padding:56px 24px 72px}
+.abx a{color:var(--vsoft)} .abx a:hover{color:var(--gold); text-decoration:none}
+.abx-warn{margin:0 0 28px; padding:10px 14px; border:1px dashed var(--gold); color:var(--gold); font-size:13.5px}
+.abx-head .cmd{margin:0 0 18px; font:700 12px/1 var(--px); color:var(--teal)}
+.abx-head h1{margin:0; font:700 44px/1.2 var(--px); color:#EEEDFE; letter-spacing:0}
+.abx-head .lead{margin:20px 0 0; font-size:16px; line-height:1.75; color:var(--vsoft)}
+.abx-spec{margin:30px 0 0; border-top:1px solid var(--vdim)}
+.abx-spec div{display:flex; gap:20px; padding:11px 0; border-bottom:1px solid var(--vdim)}
+.abx-spec dt{flex:none; width:92px; font:700 12px/1.9 var(--px); color:var(--violet)}
+.abx-spec dd{margin:0; font-size:15px}
+.abx section{margin-top:64px}
+.abx h2{margin:0 0 22px; font:700 22px/1.3 var(--px); color:#fff; display:flex; align-items:baseline; gap:14px}
+.abx h2 i{font-style:normal; font-size:12px; color:var(--teal)}
+/* 일정 — 첫 화면의 STAGE 칸과 같은 모양 */
+.abx-stage{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:0}
+.abx-stage li{position:relative; padding:18px 16px 20px; border:1px dashed var(--violet); border-left-width:0}
+.abx-stage li:first-child{border-left-width:1px; border-style:solid; border-color:var(--teal)}
+.abx-stage .s{display:block; font:700 11px/1 var(--px); color:var(--violet)}
+.abx-stage li:first-child .s{color:var(--teal)}
+.abx-stage b{display:block; margin:12px 0 10px; font:700 20px/1.2 var(--px); color:#fff}
+.abx-stage .w{display:block; font-size:13px; line-height:1.55; color:var(--gold)}
+.abx-stage .d{display:block; margin-top:12px; font-size:13px; line-height:1.65; color:#B9B3E4}
+/* 어떤 대회 — 줄로 나눈 목록 */
+.abx-rule{list-style:none; margin:0; padding:0; border-top:1px solid var(--vdim); counter-reset:r}
+.abx-rule li{counter-increment:r; display:grid; grid-template-columns:44px 210px 1fr; align-items:baseline; padding:15px 0; border-bottom:1px solid var(--vdim)}
+.abx-rule li::before{content:'0' counter(r); font:700 12px/1 var(--px); color:var(--violet)}
+.abx-rule b{font:700 16px/1.4 var(--px); color:var(--teal)}
+.abx-rule span{font-size:15px; line-height:1.7; color:#DAD6F5}
+/* 팀 구성 · 참가 구분 */
+.abx-two{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+.abx-box{border:1px solid var(--vdim); padding:20px 20px 18px; background:rgba(20,10,36,.6)}
+.abx-box .cap{margin:0 0 16px; font:700 11px/1 var(--px); color:var(--violet)}
+.party{padding:14px 0; border-top:1px dashed var(--vdim)} .party:first-of-type{border-top:0; padding-top:0}
+.party .pips{display:flex; align-items:center; gap:5px; margin-bottom:10px}
+.party .pips u{width:14px; height:14px; background:var(--teal); text-decoration:none}
+.party .pips u.o{background:transparent; outline:1px dashed var(--teal); outline-offset:-1px}
+.party .pips u.c{background:var(--gold)} .party .pips u.c.o{background:transparent; outline:1px dashed var(--gold); outline-offset:-1px}
+.party .pips em{font:700 12px/1 var(--px); font-style:normal; color:var(--violet); margin:0 3px}
+.party b{display:block; font:700 16px/1.3 var(--px); color:#fff}
+.party > span:last-child{display:block; margin-top:6px; font-size:13.5px; line-height:1.65; color:#C4BEEA}
+.cls{display:grid; grid-template-columns:104px 1fr; gap:14px; padding:13px 0; border-top:1px dashed var(--vdim)} .cls:first-of-type{border-top:0; padding-top:0}
+.cls b{font:700 14px/1.6 var(--px)} .cls b.p{color:var(--teal)} .cls b.o{color:var(--gold)}
+.cls span{font-size:14px; line-height:1.7; color:#DAD6F5}
+.abx-box .note{margin:12px 0 0; padding-top:12px; border-top:1px dashed var(--vdim); font-size:12.5px; color:#A7A0D6}
+/* 지난 대회 — 저장 기록처럼 */
+.abx-save{list-style:none; margin:0; padding:0; border-top:1px solid var(--vdim)}
+.abx-save a{display:flex; align-items:baseline; gap:16px; padding:14px 6px; border-bottom:1px solid var(--vdim); color:#fff}
+.abx-save .y{font:700 20px/1 var(--px); color:var(--violet)}
+.abx-save b{font:700 16px/1 var(--px)}
+.abx-save .dots{flex:1; border-bottom:1px dotted var(--vdim); transform:translateY(-4px)}
+.abx-save .go{font:700 12px/1 var(--px); color:var(--vsoft)}
+.abx-save a:hover{background:rgba(127,119,221,.12)} .abx-save a:hover .y, .abx-save a:hover .go{color:var(--gold)}
+.abx-sub{margin:14px 0 0; font-size:13.5px; color:#A7A0D6}
+/* 영상 */
+.abx-video{display:block; border:1px solid var(--vdim); color:#fff}
+.abx-video .thumb{display:block; aspect-ratio:16/8; position:relative; background:#0C0618 center/cover no-repeat;
+  box-shadow:inset 0 0 0 100vmax rgba(20,10,36,.35)}
+.abx-video .thumb.t2{background:repeating-linear-gradient(0deg, rgba(127,119,221,.16) 0 2px, transparent 2px 6px), #1B1034; box-shadow:none}
+.abx-video .thumb i{position:absolute; left:14px; bottom:12px; font:700 12px/1 var(--px); font-style:normal; color:var(--bg); background:var(--teal); padding:8px 12px}
+.abx-video b{display:block; padding:13px 14px; font-size:14.5px; font-weight:600; border-top:1px solid var(--vdim)}
+.abx-video:hover{border-color:var(--gold)} .abx-video:hover .thumb i{background:var(--gold)}
+.abx-links{margin:16px 0 0; display:flex; flex-wrap:wrap; gap:8px 22px; font:700 12px/1.6 var(--px)}
+.abx-links a::before{content:'> '; color:var(--violet)}
+.abx-md{color:#DAD6F5} .abx-md h2, .abx-md h3{font-family:var(--sans); color:#fff; display:block} .abx-md h2{font-size:18px; margin:22px 0 8px} .abx-md li{margin:5px 0}
+.abx-md code{background:rgba(127,119,221,.2); color:#fff}
+.abx-foot{margin-top:72px; padding-top:24px; border-top:1px solid var(--violet); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px}
+.abx-foot p{margin:0; font-size:13.5px; line-height:1.9; color:#A7A0D6}
+.abx-go{display:inline-block; font:700 18px/1 var(--px); padding:18px 30px; border:2px solid var(--teal); color:var(--teal) !important; background:#0B2A25}
+.abx-go:hover{background:var(--teal); color:#04342C !important}
+@media(max-width:820px){
+  .abx-in{padding:36px 18px 56px} .abx-head h1{font-size:32px} .abx section{margin-top:48px}
+  .abx-stage{grid-template-columns:1fr 1fr} .abx-stage li{border-left-width:1px; margin:-1px 0 0 -1px}
+  .abx-rule li{grid-template-columns:36px 1fr} .abx-rule span{grid-column:2; margin-top:4px}
+  .abx-two{grid-template-columns:1fr}
+}
+@media(max-width:480px){ .abx-stage{grid-template-columns:1fr} .abx-spec div{flex-direction:column; gap:2px} .abx-spec dt{width:auto}
+  .abx-foot{flex-direction:column; align-items:stretch; text-align:center} .abx-go{text-align:center} .cls{grid-template-columns:1fr; gap:4px} }
+
+/* 대회 안내에서는 위쪽 메뉴와 꼬리말도 같은 보라로 맞춘다 (표기 내용은 그대로, 색만) */
+body:has(.abx){background:#140A24}
+body:has(.abx) .top{background:#140A24; border-bottom-color:#3A2D63}
+body:has(.abx) .brand{color:#EEEDFE} body:has(.abx) .brand:hover{color:#5DCAA5}
+body:has(.abx) .mainnav a{color:#CECBF6}
+body:has(.abx) .mainnav a:hover{background:rgba(127,119,221,.18); color:#fff}
+body:has(.abx) .top .mainnav a.on{background:#7F77DD !important; color:#140A24 !important}
+body:has(.abx) .who, body:has(.abx) .top .util a{color:#CECBF6} body:has(.abx) .who b{color:#fff}
+body:has(.abx) .top .util a:hover{color:#FAC775}
+body:has(.abx) .top .btn{background:transparent; border-color:#7F77DD; color:#CECBF6}
+body:has(.abx) .top .btn:hover{border-color:#FAC775; color:#FAC775}
+body:has(.abx) .foot{margin-top:0; background:#0E0719; border-top-color:#3A2D63}
+body:has(.abx) .foot, body:has(.abx) .foot-lic, body:has(.abx) .foot .sep{color:#8E86C4}
+body:has(.abx) .foot a{color:#CECBF6} body:has(.abx) .foot a:hover{color:#FAC775}
+body:has(.abx) .foot-in b{color:#fff}

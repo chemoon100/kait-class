@@ -2,9 +2,9 @@
 /* ═══════════════════════════════════════════════
    sfpc_about.php — 대회 안내
 
-   SFPC 가 어떤 대회인지, 올해 일정 · 참가 구분 · 팀 구성을 한 화면에 모은다 (11/29 검토 의견:
-   대회 설명이 접수 화면에 섞여 있어 따로 떼어 달라).
-   본문은 운영 > SFPC > 설정의 "대회 안내"에서 마크다운으로 고친다. 비워 두면 기본 글이 나온다.
+   SFPC 가 어떤 대회인지, 올해 일정 · 참가 구분 · 팀 구성 · 지난 대회를 한 화면에 모은다.
+   위쪽 블록(일정 · 참가 구분 · 팀 구성 · 진행 순서 · 지난 대회 · 영상)은 설정에서 값을 가져와 그린다.
+   운영 > SFPC > 설정의 "대회 안내"에 적은 글(마크다운)은 "더 알아 두기"로 그 아래에 나온다.
    공개 전(sfpc_about_open 이 꺼져 있을 때)에는 운영진만 볼 수 있다.
    ═══════════════════════════════════════════════ */
 declare(strict_types=1);
@@ -15,25 +15,126 @@ $open = sfpc_about_open();
 if (!$open && !is_admin($u)) { header('Location: sfpc.php'); exit; }
 $body  = trim(sfpc_setting('sfpc_about'));
 $state = sfpc_apply_state();
+$host  = sfpc_setting('sfpc_host_region');
+$contact = trim(sfpc_setting('sfpc_contact'));
+
+/* 일정: 설정의 "대회 일정" 글에서 '이름: 값' 줄을 뽑아 칸으로 그린다. 못 뽑으면 접수 기간만 */
+$steps = [];
+foreach (preg_split('/\R/u', (string)sfpc_setting('sfpc_schedule')) as $ln) {
+  $ln = trim(preg_replace('/^[-*\d.\s]+/u', '', trim($ln)) ?? '');
+  if ($ln !== '' && preg_match('/^(.{1,12}?)\s*[:：]\s*(.+)$/u', str_replace('**', '', $ln), $m)) $steps[] = [$m[1], $m[2]];
+}
+if (!$steps) $steps[] = ['접수', sfpc_period_text()];
+$past = [['2021', '제주', 'https://sfpc.kr/2021sfpc/', '스코어보드'], ['2022', '경북', 'https://sfpc.kr/2022sfpc/', '스코어보드'],
+         ['2023', '전북', 'https://sfpc.kr/2023sfpc/', '스코어보드'], ['2024', '충남', 'https://sfpc.kr/2024sfpc/', '스코어보드'],
+         ['2025', '세종', 'https://youtu.be/N0jy7OsP4pY', '스코어보드 영상']];
 
 page_head(['title' => '대회 안내 · ' . sfpc_setting('sfpc_title'), 'root' => '', 'user' => $u, 'nav' => 'sfpc_about']);
 sfpc_css();
+/* 진행 단계 설명 — 일정 칸 아래에 붙인다 */
+$desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마감 전까지 고칠 수 있습니다.',
+         '공부하기' => '기초 문제를 풀며 준비합니다. 중학생 팀은 수료하면 정식참가자가 됩니다.',
+         '준비하기' => '본 대회와 같은 화면에서 미리 해 보는 모의 대회입니다.',
+         '도전하기' => '본 대회입니다. 결과는 스코어보드에서 봅니다.'];
 ?>
-<section class="sfpc-band">
-  <div class="sfpc-band-in">
-    <p class="k">School Friends Programming Challenge · 학교 친구 프로그래밍 챌린지</p>
-    <h1><?= h(sfpc_setting('sfpc_title')) ?> 대회 안내</h1>
-    <p class="lead">프로그래밍에 관심 있는 학생이라면 누구나 친구들과 팀을 이뤄 도전하는 대회입니다.
-      순위 경쟁보다 함께 문제를 해결하는 경험을 나눕니다.</p>
+<style>
+@font-face{font-family:'Galmuri11'; font-style:normal; font-weight:700; font-display:swap; src:url('<?= asset('fonts/Galmuri11-Bold.woff2') ?>') format('woff2')}
+</style>
+<div class="abx">
+  <div class="abx-in">
+    <?php if (!$open): ?>
+      <p class="abx-warn">아직 공개하지 않은 화면입니다. 운영진에게만 보입니다. 공개와 내용 수정은 <a href="admin/sfpc.php?tab=settings">운영 &gt; SFPC &gt; 설정</a>의 "대회 안내"에서 합니다.</p>
+    <?php endif; ?>
+
+    <header class="abx-head">
+      <p class="cmd">&gt; school friends programming challenge_</p>
+      <h1><?= h(sfpc_setting('sfpc_title')) ?></h1>
+      <p class="lead">프로그래밍에 관심 있는 학생이라면 누구나, 친구들과 팀을 이뤄 도전합니다.<br>순위 경쟁보다 함께 문제를 해결하는 경험을 나눕니다.</p>
+      <dl class="abx-spec">
+        <div><dt>참가 접수</dt><dd><?= h(sfpc_period_text()) ?></dd></div>
+        <div><dt>참가 방법</dt><dd><?= h($host) ?> 학생 팀은 대회장, 그 밖의 팀은 온라인</dd></div>
+        <div><dt>사용 언어</dt><dd>C/C++, Python</dd></div>
+      </dl>
+    </header>
+
+    <section>
+      <h2><i>01</i>일정</h2>
+      <ol class="abx-stage">
+        <?php foreach ($steps as $i => [$name, $when]): ?>
+          <li><span class="s">STAGE <?= $i ?></span><b><?= h($name) ?></b><span class="w"><?= h($when) ?></span>
+            <?php if (isset($desc[$name])): ?><span class="d"><?= h($desc[$name]) ?></span><?php endif; ?></li>
+        <?php endforeach; ?>
+      </ol>
+    </section>
+
+    <section>
+      <h2><i>02</i>어떤 대회인가요</h2>
+      <ul class="abx-rule">
+        <li><b>누구나</b><span>출력문만 알아도 풀 수 있는 문제부터 시작합니다. 문턱을 낮춘 대회입니다.</span></li>
+        <li><b>친구와 함께</b><span>순위와 시상보다 도전과 협력. 팀을 이뤄 같이 문제를 해결합니다.</span></li>
+        <li><b>오픈북</b><span>책, 필기, 인터넷 자료를 모두 볼 수 있습니다.</span></li>
+        <li><b>선생님이 만드는 대회</b><span>전국의 정보 교사들이 직접 문제를 내고 운영합니다.</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><i>03</i>누가, 어떻게 참가하나요</h2>
+      <div class="abx-two">
+        <div class="abx-box">
+          <p class="cap">PARTY · 팀 구성</p>
+          <div class="party"><span class="pips"><u></u><u></u><u class="o"></u><u class="o"></u><em>+</em><u class="c"></u></span>
+            <b>학생 팀</b><span>학생 2~4명 + 지도교사 1명. 지도교사는 소속 학교 정보 선생님이고, 신청도 지도교사가 합니다.</span></div>
+          <div class="party"><span class="pips"><u class="c"></u><u class="c o"></u><u class="c o"></u><u class="c o"></u></span>
+            <b>교사 · 예비교사 팀</b><span>1~4명. 현직 정보 교사, 사범대 컴퓨터교육과 재학생 · 졸업생.</span></div>
+        </div>
+        <div class="abx-box">
+          <p class="cap">CLASS · 참가 구분</p>
+          <div class="cls"><b class="p">정식참가자</b><span>일반고 학생<br>'공부하기'를 수료한 중학생</span></div>
+          <div class="cls"><b class="o">시범참가자</b><span>그 밖의 중학생<br>특목 · 특성화 · 자사고 등 학생<br>교사 · 예비교사</span></div>
+          <p class="note">누구나 대회에 똑같이 참가합니다. 스코어보드에만 따로 표시됩니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><i>04</i>지난 SFPC</h2>
+      <ul class="abx-save">
+        <?php foreach ($past as [$y, $where, $href, $what]): ?>
+          <li><a href="<?= h($href) ?>" target="_blank" rel="noopener"><span class="y"><?= h($y) ?></span><b><?= h($where) ?></b><span class="dots"></span><span class="go"><?= h($what) ?> ▶</span></a></li>
+        <?php endforeach; ?>
+      </ul>
+      <p class="abx-sub">기출 문항과 해설 영상은 <a href="https://www.kait.re.kr/sfpc-history" target="_blank" rel="noopener">한국정보교사연합회 누리집</a>에 연도별로 있습니다.</p>
+    </section>
+
+    <section>
+      <h2><i>05</i>영상과 자료</h2>
+      <div class="abx-two">
+        <a class="abx-video" href="https://youtu.be/N0jy7OsP4pY" target="_blank" rel="noopener">
+          <span class="thumb" style="background-image:url('https://i.ytimg.com/vi/N0jy7OsP4pY/hqdefault.jpg')"><i>▶ PLAY</i></span>
+          <b>2025 SFPC 세종 · 스코어보드와 수상팀</b></a>
+        <a class="abx-video" href="https://www.youtube.com/playlist?list=PLA3BiFRc9ApkZCxDpIY2RysZ2dPkOGeHb" target="_blank" rel="noopener">
+          <span class="thumb t2"><i>▶ PLAY</i></span>
+          <b>2025 SFPC 도전하기 · 문제 해설 모음</b></a>
+      </div>
+      <p class="abx-links">
+        <a href="https://drive.google.com/drive/folders/1HT8arC6Yc4mtItiXFne5u0fjeYD_tK2-?usp=sharing" target="_blank" rel="noopener">2025 기출 문항</a>
+        <a href="https://www.kait.re.kr/sfpc" target="_blank" rel="noopener">스케치 · 중계 영상</a>
+        <a href="https://www.youtube.com/@kaiteachers" target="_blank" rel="noopener">KAIT 유튜브</a>
+        <a href="https://www.kait.re.kr/sfpc교재" target="_blank" rel="noopener">교재</a>
+      </p>
+    </section>
+
+    <?php if ($body !== ''): ?>
+    <section>
+      <h2><i>06</i>더 알아 두기</h2>
+      <div class="md abx-md"><?= md($body) ?></div>
+    </section>
+    <?php endif; ?>
+
+    <footer class="abx-foot">
+      <p>주최 한국정보교사연합회(KAIT)<?php if ($contact !== ''): ?><br>문의 <a href="mailto:<?= h($contact) ?>"><?= h($contact) ?></a><?php endif; ?></p>
+      <a class="abx-go" href="sfpc.php">&gt; <?= $state === 'open' ? '참가 신청하기' : ($state === 'before' ? '접수 안내 보기' : '접수 화면 보기') ?></a>
+    </footer>
   </div>
-</section>
-<div class="wrap sfpc sfpc-about">
-  <?php if (!$open): ?>
-    <div class="note warn">아직 공개하지 않은 화면입니다. 운영진에게만 보입니다. 공개와 내용 수정은 <a href="admin/sfpc.php?tab=settings">운영 &gt; SFPC &gt; 설정</a>의 "대회 안내"에서 합니다.</div>
-  <?php endif; ?>
-  <div class="md sfpc-about-md"><?= md($body !== '' ? $body : sfpc_about_default()) ?></div>
-  <p class="sfpc-about-go">
-    <a class="btn primary big" href="sfpc.php"><?= $state === 'open' ? '참가 신청하러 가기 →' : ($state === 'before' ? '접수 안내 보기 →' : '접수 화면 보기 →') ?></a>
-  </p>
 </div>
 <?php page_foot(); ?>

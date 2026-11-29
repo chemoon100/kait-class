@@ -454,4 +454,4 @@ $site = site_name();
   }
 })();
 </script>
-<?php page_foot(); ?>
+<?php page_foot('', true);   /* 첫 화면은 꼬리말 없이 한 장으로 — layout.php 의 page_foot 설명 참고 */ ?>
