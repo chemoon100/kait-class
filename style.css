@@ -955,3 +955,9 @@ input[type=tel],input[type=email]{
 .login-join{margin-top:18px; padding-top:16px; border-top:1px solid var(--line); text-align:center}
 .login-join p{margin:0 0 10px}
 .login-join .btn{display:flex; width:100%; justify-content:center}
+
+/* [SFPC] 월드의 마지막 문제를 맞힌 뒤 — 보스에게 도전 */
+.btn.bossgo{background:#D7263D; border-color:#D7263D; color:#fff; font-weight:800; box-shadow:0 0 0 0 rgba(215,38,61,.55); animation:bossgo 1.4s ease-out infinite}
+.btn.bossgo:hover{background:#B81D31; border-color:#B81D31; color:#fff}
+@keyframes bossgo{0%{box-shadow:0 0 0 0 rgba(215,38,61,.55)}70%{box-shadow:0 0 0 12px rgba(215,38,61,0)}100%{box-shadow:0 0 0 0 rgba(215,38,61,0)}}
+@media (prefers-reduced-motion: reduce){.btn.bossgo{animation:none}}

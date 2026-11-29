@@ -55,6 +55,15 @@ $allowLangs = $set ? set_langs($set) : array_keys(langs());
    평가 묶음에서는 불러오지 않는다 — 통과한 뒤 코드를 비우고 다시 치게 하는 것이 평가다. */
 $sfTall = function_exists('sfpc_site') && sfpc_site();
 $sfKeep = $sfTall && !$isAssess;
+/* [SFPC] 공부하기에서 월드의 마지막 문제면, 맞힌 뒤 '보스에게 도전' 단추를 띄운다 (11/29) */
+$sfBoss = '';
+if ($sfTall && $set && (int)$set['id'] === (int)sfpc_setting('sfpc_study_set')) {
+  foreach (sfpc_study_problems() as $i => $sp) {
+    if ((int)$sp['id'] === (int)$p['id'] && ($i + 1) % sfpc_boss_every() === 0 && intdiv($i + 1, sfpc_boss_every()) <= sfpc_boss_count()) {
+      $sfBoss = 'sfpc_boss.php?b=' . intdiv($i + 1, sfpc_boss_every());
+    }
+  }
+}
 
 /* 편집기 문법 모드 — 운영 > 언어에서 정한 값을 그대로 넘긴다 */
 $langModes = [];
@@ -209,7 +218,7 @@ page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' =
              data-set="<?= $setId !== null ? $setId : '' ?>"
              data-assess="<?= $isAssess ? '1' : '0' ?>"
              data-nopaste="<?= $noPaste ? '1' : '0' ?>"
-             data-tall="<?= $sfTall ? '1' : '0' ?>" data-keep="<?= $sfKeep ? '1' : '0' ?>" data-uid="<?= (int)$u['id'] ?>"
+             data-boss="<?= h($sfBoss) ?>" data-tall="<?= $sfTall ? '1' : '0' ?>" data-keep="<?= $sfKeep ? '1' : '0' ?>" data-uid="<?= (int)$u['id'] ?>"
              data-pastemsg="<?= h($isAssess
                  ? '이 평가에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.'
                  : '이 수업에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.') ?>">
@@ -249,7 +258,7 @@ page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' =
                       placeholder="<?= h($ph) ?>"></textarea>
             <div class="btnrow edbar">
               <button class="btn primary" id="submitBtn" type="button">제출하기</button>
-              <span id="afterBtns"></span>
+              <span id="afterBtns"><?php if ($sfBoss !== '' && $solved): /* 이미 맞힌 문제를 다시 열었을 때도 */ ?><a class="btn bossgo" id="bossGo" href="<?= h($sfBoss) ?>">보스에게 도전 →</a><?php endif; ?></span>
               <button class="btn" id="runToggle" type="button" aria-expanded="false" aria-controls="runBox">실행하기</button>
               <span class="small muted runhint" id="runHint" hidden>채점이 아니며, 맞았는지 알려주지 않습니다.</span>
               <span class="small warnmsg" id="pasteMsg"></span>

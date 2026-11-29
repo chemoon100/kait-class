@@ -497,6 +497,10 @@ async function apiThenReload(action, data, confirmMsg){
         renderResult(j);
         if (assess && j.verdict === 'AC' && j.assess) afterAC(j.assess);
         else btn.disabled = false;
+        /* [SFPC] 월드의 마지막 문제를 맞히면 보스로 가는 단추를 제출 단추 옆에 띄운다 */
+        if (!assess && j.verdict === 'AC' && box.dataset.boss && after) {
+          after.innerHTML = '<a class="btn bossgo" id="bossGo" href="' + box.dataset.boss + '">보스에게 도전 →</a>';
+        }
         /* 채점이 끝나면 목록을 새로 읽어 최근 제출에 반영한다 */
         if (window.refreshMySubs) window.refreshMySubs();
       })

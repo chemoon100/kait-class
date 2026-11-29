@@ -865,7 +865,7 @@ function sfpc_about_default(): string {
   $md .= "3. **준비하기** — 본 대회와 같은 화면에서 미리 해 보는 모의 대회입니다.\n";
   $md .= "4. **도전하기** — 본 대회입니다. 결과는 스코어보드에서 봅니다.\n\n";
   $md .= "## 지난 SFPC\n\n";
-  $md .= "[2021 제주](/2021sfpc/) · [2022 경북](/2022sfpc/) · [2023 전북](/2023sfpc/) · [2024 충남](/2024sfpc/) 스코어보드를 볼 수 있습니다. 기출 문항과 해설 영상은 [한국정보교사연합회 누리집](https://www.kait.re.kr/sfpc-history)에 있습니다.\n\n";
+  $md .= "[2021 제주](https://sfpc.kr/2021sfpc/) · [2022 경북](https://sfpc.kr/2022sfpc/) · [2023 전북](https://sfpc.kr/2023sfpc/) · [2024 충남](https://sfpc.kr/2024sfpc/) 스코어보드를 볼 수 있습니다. 기출 문항과 해설 영상은 [한국정보교사연합회 누리집](https://www.kait.re.kr/sfpc-history)에 있습니다.\n\n";
   $md .= "## 주최 · 문의\n\n";
   $md .= "- **주최**: 한국정보교사연합회(KAIT)\n";
   if ($contact !== '') $md .= "- **문의**: <{$contact}>\n";
