@@ -99,6 +99,10 @@ sfpc_preview_bar();
   </p>
   <?php endif; ?>
 
+  <?php $aboutOn = sfpc_about_open(); /* 대회 안내 화면을 공개했으면 대회 설명은 그 화면에 있다 — 여기는 신청에 필요한 것만 */ ?>
+  <?php if ($aboutOn): ?>
+  <p class="sfpc-aboutlink">SFPC 가 어떤 대회인지, 참가 구분과 팀 구성은 <a href="sfpc_about.php"><b>대회 안내</b></a>에서 볼 수 있습니다.</p>
+  <?php else: ?>
   <div class="sec" style="margin-top:0">
     <h2>어떤 대회인가요</h2>
     <div class="sfpc-info" style="margin-top:10px">
@@ -117,7 +121,9 @@ sfpc_preview_bar();
     </div>
   </div>
 
-  <div class="sec">
+  <?php endif; ?>
+
+  <div class="sec"<?= $aboutOn ? ' style="margin-top:0"' : '' ?>>
     <h2>신청 순서</h2>
     <ol class="sfpc-steps" style="margin-top:10px">
       <li><b>지도교사 가입</b>아이디와 연락처를 등록합니다.</li>
@@ -129,6 +135,7 @@ sfpc_preview_bar();
 
   <div class="sec">
     <div class="sfpc-info">
+      <?php if (!$aboutOn): ?>
       <section>
         <h2>참가 구분</h2>
         <ul>
@@ -143,6 +150,7 @@ sfpc_preview_bar();
           <li>그 밖의 지역 팀은 온라인으로 참가합니다.</li>
         </ul>
       </section>
+      <?php endif; ?>
       <section>
         <h2>대회 일정</h2>
         <?php if ($schedule !== ''): ?><div class="md"><?= md($schedule) ?></div>

@@ -633,3 +633,14 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .sfpc-flag.tr-observer{background:#FBF1DE; color:#8A5A0B}
 .sfpc-no b{font-weight:600}
 .sfpc-trnote{margin:6px 0 0; font-size:13px; color:var(--ink-2,#445); background:#FBF7EC; border-radius:6px; padding:6px 10px}
+
+/* 대회 안내 (sfpc_about.php) */
+.sfpc-about{max-width:820px}
+.sfpc-about-md h2{font-size:19px; margin:30px 0 10px; padding-bottom:8px; border-bottom:1px solid var(--line)}
+.sfpc-about-md h2:first-child{margin-top:6px}
+.sfpc-about-md h3{font-size:15.5px; margin:18px 0 6px}
+.sfpc-about-md ul, .sfpc-about-md ol{padding-left:20px; margin:8px 0}
+.sfpc-about-md li{margin:5px 0; line-height:1.7}
+.sfpc-about-md p{line-height:1.75; margin:8px 0}
+.sfpc-about-go{margin:30px 0 10px; text-align:center}
+.sfpc-aboutlink{margin:0 0 22px; padding:12px 16px; background:#F2F5FC; border-radius:8px; font-size:14.5px}

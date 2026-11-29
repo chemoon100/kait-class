@@ -528,6 +528,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!sfpc_ts($from) || !sfpc_ts($to))              redirect_with('', '접수 기간을 날짜와 시각으로 입력하세요.');
     if (sfpc_ts($from) >= sfpc_ts($to))                redirect_with('', '접수 마감이 시작보다 뒤여야 합니다.');
     if (!in_array($host, SFPC_REGIONS, true))          redirect_with('', '개최 지역을 고르세요.');
+    /* 대회 안내: 양식에는 기본 글이 채워져 나온다. 손대지 않고 저장했으면 비워 둔다 — 그래야 접수 기간 · 일정을 고칠 때 기본 글이 따라 바뀐다 */
+    $nl = fn(string $s): string => trim(str_replace("\r\n", "\n", $s));
+    $about = $nl(mb_substr((string)($_POST['about'] ?? ''), 0, 20000));
+    if ($about === $nl(sfpc_about_default())) $about = '';
     setting_set('sfpc_title', $title);
     setting_set('sfpc_host_region', $host);
     setting_set('sfpc_apply_from', substr($from, 0, 16));
@@ -537,7 +541,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('sfpc_schedule', trim((string)($_POST['schedule'] ?? '')));
     setting_set('sfpc_privacy', trim((string)($_POST['privacy'] ?? '')));
     setting_set('sfpc_contact', sfpc_clean((string)($_POST['contact'] ?? ''), 100));
-    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
+    setting_set('sfpc_about', $about);
+    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
     redirect_with('설정을 저장했습니다.');
   }
 
@@ -1377,6 +1382,17 @@ sfpc_css('../');
           <span class="muted">공개 전에 방문자가 보는 화면</span></td></tr>
       </table>
       <p class="small muted" style="margin:12px 0 16px">지도교사 한 사람의 화면은 <a href="?tab=coaches">지도교사</a> 탭의 "관리 → 내 팀 화면 보기"에서 봅니다.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>대회 안내</legend>
+      <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="about_open" value="1"<?= sfpc_about_open() ? ' checked' : '' ?>>
+        "대회 안내" 화면 공개 <span class="muted small">— 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 대회 설명(어떤 대회인가요 · 참가 구분 · 참가 방법)은 그 화면으로 옮겨 갑니다</span></label>
+      <div class="field"><label for="sa">대회 안내 본문 <span class="hint" style="display:inline">마크다운 · 비워 두고 저장하면 기본 글로 돌아갑니다 · <a href="../sfpc_about.php" target="_blank">지금 화면 보기</a></span></label>
+        <textarea id="sa" name="about" rows="14" style="width:100%"><?= h(trim(sfpc_setting('sfpc_about')) !== '' ? sfpc_setting('sfpc_about') : sfpc_about_default()) ?></textarea>
+        <div class="btnrow" style="margin-top:8px"><button class="btn sm" type="button" data-preview="sa" data-empty="">미리 보기</button>
+          <span class="small muted">저장하기 전에 어떻게 나오는지 봅니다. 기본 글은 접수 기간 · 일정 · 문의처를 설정에서 가져오지만, 여기서 고쳐 저장한 뒤로는 적힌 글 그대로 나옵니다.</span></div>
+        <div class="sfpc-preview sfpc-hide" id="pv-sa"><p class="cap">대회 안내 화면에 이렇게 나옵니다</p><div class="md sfpc-about-md"></div></div></div>
     </fieldset>
 
     <fieldset>

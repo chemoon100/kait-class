@@ -207,6 +207,9 @@ function page_head(array $o): void {
     <nav class="mainnav">
       <?php $sfSite = sfpc_site(); ?>
       <?php if ($sfSite): /* SFPC 사이트의 메뉴 (sfpc_lib.php 의 SFPC_NAV) */ ?>
+        <?php if (sfpc_about_open()): /* 대회 안내 — 공개했을 때만 메뉴 맨 앞에 */ ?>
+          <a class="<?= $nav === 'sfpc_about' ? 'on' : '' ?>" href="<?= h($root) ?>sfpc_about.php">대회 안내</a>
+        <?php endif; ?>
         <?php foreach (SFPC_NAV as $k => [$label, $href]): ?>
           <a class="<?= $nav === $k ? 'on' : '' ?>" href="<?= h($root . $href) ?>"><?= h($label) ?></a>
         <?php endforeach; ?>
