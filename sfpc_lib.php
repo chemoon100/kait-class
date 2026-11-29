@@ -966,7 +966,11 @@ function sfpc_stage_bar(?array $u, string $nav, string $root = ''): bool {
        . '<span class="pill">' . $got . ' / ' . count($need) . '</span><span class="g"></span>'
        . ($idx >= 0 && !is_admin($u) ? '<a class="ask" href="' . h($root) . 'sfpc_ask.php?new=prob&amp;no=' . $no . '">이 문제 질문하기</a>' : '')
        . ($idx > 0 ? '<a href="' . $link($idx - 1) . '">◀ ' . $idx . '번</a>' : '')
-       . ($idx >= 0 && $idx < count($probs) - 1 ? '<a href="' . $link($idx + 1) . '">' . ($idx + 2) . '번 ▶</a>' : '');
+       . ($idx >= 0 && ($idx + 1) % sfpc_boss_every() === 0 && intdiv($idx + 1, sfpc_boss_every()) <= sfpc_boss_count()
+            /* 월드의 마지막 문제 다음은 보스다 — 마지막 문제에는 '다음'이 없어서 지도로 돌아가야만 마지막 보스를 만날 수 있었다 (11/29).
+               아직 조건이 안 되면(문제를 덜 풀었으면) 보스 화면이 지도로 돌려보낸다 */
+            ? '<a class="toboss" href="' . h($root) . 'sfpc_boss.php?b=' . intdiv($idx + 1, sfpc_boss_every()) . '">보스 ▶</a>'
+            : ($idx >= 0 && $idx < count($probs) - 1 ? '<a href="' . $link($idx + 1) . '">' . ($idx + 2) . '번 ▶</a>' : ''));
   } else {
     $on = fn(string $f) => $page === $f ? ' class="on"' : '';
     echo '<a class="back" href="' . h($root) . 'index.php">← SFPC</a><b>공부하기</b>'
