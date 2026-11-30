@@ -1525,6 +1525,23 @@ function sfpc_qna_badge(?array $u): int {
   [$w, $a] = sfpc_qna_scope($u);
   return $memo[$uid] = (int)col("SELECT COUNT(*) FROM sfpc_qna q WHERE q.contest = ? AND $w AND q.last_by = 'staff' AND q.updated_at > q.user_seen_at", array_merge([SFPC_CONTEST], $a));
 }
+/* 채점 서버 · 채점 일꾼에 문제가 있으면 그 까닭을, 없으면 빈 글자를 준다. 서버 모니터링과 같은 기록(채점 일꾼이 적는 파일)을 본다.
+   운영진 메뉴의 "서버 모니터링"을 깜빡이게 하는 데 쓴다 — 서버가 죽으면 빨리 알아야 한다. */
+function sfpc_server_trouble(): string {
+  $hb = DATA_DIR . '/worker.heartbeat'; $pf = DATA_DIR . '/judge_pool.json';
+  if (!is_file($hb)) return '채점 일꾼의 신호가 없습니다';
+  $age = time() - (int)filemtime($hb);
+  if ($age > 60) return '채점 일꾼의 신호가 ' . $age . '초째 끊겼습니다';
+  $pool = is_file($pf) ? json_decode((string)@file_get_contents($pf), true) : null;
+  $dead = 0; $main = 0; $mainAlive = 0;
+  foreach ((array)($pool['servers'] ?? []) as $s) {
+    if (empty($s['on'])) continue;
+    if (empty($s['alive'])) $dead++;
+    if (empty($s['reserve'])) { $main++; if (!empty($s['alive'])) $mainAlive++; }
+  }
+  if ($main && !$mainAlive) return '주 채점 서버가 모두 죽었습니다';
+  return $dead ? '채점 서버 ' . $dead . '대가 응답하지 않습니다' : '';
+}
 function sfpc_qna_dot(?array $u): string {
   $n = sfpc_qna_badge($u);
   return $n > 0 ? ' <span class="sfpc-dot" title="' . (is_admin($u) ? '답을 기다리는 문의' : '새 답변') . ' ' . $n . '건">' . $n . '</span>' : '';

@@ -320,6 +320,31 @@ function page_foot(string $root = '', bool $bare = false): void {
   if ($bare) { echo "</body>\n</html>\n"; return; }
   $extra = trim(setting('footer_extra'));
   ?>
+<?php /* [SFPC] 운영진에게만 — 서버에 문제가 있으면 "서버 모니터링" · "운영", 답을 기다리는 문의가 있으면 "문의함" · "문의" 가 빨갛게 깜빡인다. 30초마다 다시 묻는다. */
+  $__a = sfpc_site() ? me() : null;
+  if ($__a && is_admin($__a)): ?>
+<script>
+(function () {
+  var init = <?= json_encode(['srv' => sfpc_server_trouble(), 'qna' => sfpc_qna_badge($__a)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, url = <?= json_encode($root . 'sfpc_alarm.php') ?>;
+  function mark(sel, on, why) {
+    document.querySelectorAll(sel).forEach(function (a) {
+      a.classList.toggle('sfpc-blink', !!on);
+      if (on) a.setAttribute('title', why); else if (a.getAttribute('title') === a.dataset.blinkWhy) a.removeAttribute('title');
+      a.dataset.blinkWhy = on ? why : '';
+    });
+  }
+  function paint(a) {
+    mark('a[href$="sfpc_monitor.php"], .top nav a[href$="admin/users.php"]', a.srv, a.srv || '');
+    mark('a[href$="sfpc_ask.php"]', a.qna > 0, '답을 기다리는 문의 ' + a.qna + '건');
+  }
+  paint(init);
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (a) { if (a && 'srv' in a) paint(a); }).catch(function () {});
+  }, 30000);
+})();
+</script>
+<?php endif; ?>
 <footer class="foot">
   <div class="foot-in">
     <?php if ($extra !== ''): ?>

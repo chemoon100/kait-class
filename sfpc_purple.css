@@ -31,3 +31,9 @@ input:focus, select:focus, textarea:focus{box-shadow:0 0 0 3px rgba(91,78,194,.1
 .sfpc-aboutlink{background:#F3F0FD}
 .sfpc-ask .sfpc-flag.k-ops{background:#EFECFC; color:#4A3EA6}
 .sfpc-ask-thread .m.staff{background:#EFECFC; border-color:#CFC9F2}
+
+/* 운영진 메뉴의 깜빡이 — 서버에 문제가 있거나(서버 모니터링 · 운영) 답을 기다리는 문의가 있을 때(문의함 · 문의). layout.php 가 붙인다 */
+a.sfpc-blink{background:#D93A39 !important; color:#fff !important; border-color:#D93A39 !important; animation:sfpcBlink 1s steps(1) infinite}
+a.sfpc-blink .sfpc-dot{background:#fff; color:#D93A39}
+@keyframes sfpcBlink{0%{background:#D93A39; color:#fff} 50%{background:#FFE3E2; color:#A32D2D}}
+@media (prefers-reduced-motion:reduce){ a.sfpc-blink{animation:none} }
