@@ -77,18 +77,40 @@ sfpc_preview_bar();
       <h2><i>01</i><?= $canApply ? '어떤 팀으로 신청하시나요?' : ($state === 'before' ? '참가 신청은 접수 기간에 열립니다' : '참가 접수가 마감되었습니다') ?></h2>
       <div class="apx-pick<?= $canApply ? '' : ' off' ?>">
         <a href="<?= h($go('student')) ?>">
-          <span class="who">중학생 · 고등학생</span><b>학생 팀</b>
+          <span class="tag"><i>지도교사는 여기</i> 학생들이 참가합니다</span>
+          <span class="who">중학교 · 일반고 · 특목/특성화고 학생 모두 여기</span><b>학생 팀</b>
           <span class="pips"><u></u><u></u><u class="o"></u><u class="o"></u><em>+</em><u class="c"></u></span>
-          <span class="d">학생 2~4명이 한 팀입니다. 소속 학교 정보 선생님이 지도교사로 신청합니다.</span>
+          <span class="d">학생 2~4명이 한 팀입니다. 소속 학교 정보 선생님이 지도교사로 신청합니다. 정식참가 · 시범참가 학생 팀 모두 여기서 신청합니다.</span>
           <span class="go"><?= $canApply ? '&gt; 학생 팀 신청하기' : ($state === 'before' ? '접수 기간에 열립니다' : '접수가 마감되었습니다') ?></span>
         </a>
-        <a href="<?= h($go('teacher')) ?>" class="alt">
-          <span class="who">교사 · 예비교사</span><b>교사 · 예비교사 팀</b>
+        <a href="<?= h($go('teacher')) ?>" class="alt"<?= $canApply ? ' id="apxTeacher"' : '' ?>>
+          <span class="tag"><i>교사가 직접 참가</i> 선생님이 문제를 풉니다</span>
+          <span class="who">현직 교사 · 예비교사 본인</span><b>교사 · 예비교사 팀</b>
           <span class="pips"><u class="c"></u><u class="c o"></u><u class="c o"></u><u class="c o"></u></span>
-          <span class="d">현직 정보 교사, 사범대 컴퓨터교육과 재학생 · 졸업생 1~4명이 한 팀입니다.</span>
+          <span class="d">현직 정보 교사, 사범대 컴퓨터교육과 재학생 · 졸업생 1~4명이 한 팀이 되어 직접 문제를 풉니다. 학생을 지도하는 선생님은 왼쪽 학생 팀입니다.</span>
           <span class="go"><?= $canApply ? '&gt; 교사 팀 신청하기' : ($state === 'before' ? '접수 기간에 열립니다' : '접수가 마감되었습니다') ?></span>
         </a>
       </div>
+      <?php if ($canApply): /* 교사 팀 단추는 한 번 묻는다 — 학생을 지도하는 선생님이 잘못 누르는 일이 많다. 스크립트가 안 되면 그냥 넘어간다. */ ?>
+      <dialog class="apx-ask" id="apxAsk" aria-labelledby="apxAskT">
+        <p class="t" id="apxAskT">선생님이 직접 문제를 푸는 팀입니다</p>
+        <p>교사 · 예비교사 팀은 <b>선생님 본인이 참가자</b>가 되는 팀입니다.<br>학생을 지도해서 참가시키는 경우에는 <b>학생 팀</b>으로 신청해 주세요.</p>
+        <div class="acts">
+          <a class="s" href="<?= h($go('student')) ?>">&lt; 학생 팀으로 신청</a>
+          <a class="k" href="<?= h($go('teacher')) ?>" id="apxAskGo">교사 팀 계속 &gt;</a>
+        </div>
+        <button type="button" class="x" id="apxAskX" aria-label="닫기">×</button>
+      </dialog>
+      <script>
+      (function () {
+        var a = document.getElementById('apxTeacher'), d = document.getElementById('apxAsk');
+        if (!a || !d || typeof d.showModal !== 'function') return;
+        a.addEventListener('click', function (e) { e.preventDefault(); d.showModal(); });
+        document.getElementById('apxAskX').addEventListener('click', function () { d.close(); });
+        d.addEventListener('click', function (e) { if (e.target === d) d.close(); });   /* 바깥을 누르면 닫힘 */
+      })();
+      </script>
+      <?php endif; ?>
       <p class="abx-sub">
         <?php if (!$u): ?>이미 신청하셨나요? <a href="login.php?next=<?= rawurlencode(sfpc_path('sfpc_teams.php')) ?>">로그인해서 내 팀 보기</a> · <?php endif; ?>
         한 선생님이 여러 팀을 신청할 수 있고, 접수 기간에는 언제든 고칠 수 있습니다.

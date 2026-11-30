@@ -795,3 +795,22 @@ body:has(.abx) .foot-in b{color:#fff}
 .sfpc-flag.mv-create{background:#E3F6EE; color:#0B6B4F; border-color:#BFE8D8}
 .sfpc-flag.mv-cancel{background:#FCEBEB; color:#A32D2D; border-color:#F2C9C9}
 .sfpc-flag.mv-restore{background:#FFF4DC; color:#8A5A00; border-color:#F3DFAE}
+
+/* ── 접수 화면: 단추 맨 위의 "누가 누르는 곳인지" 띠와, 교사 팀을 누를 때 묻는 창 ── */
+.apx-pick .tag{display:block; margin:-24px -24px 20px; padding:12px 24px; border:0; border-radius:0; letter-spacing:0; text-transform:none; background:var(--teal); color:#04342C; font:500 14px/1.4 var(--sans)}
+.apx-pick .tag i{font:700 17px/1.2 var(--px); font-style:normal; margin-right:10px}
+.apx-pick a.alt .tag{background:var(--violet); color:#140A24}
+.apx-pick.off .tag, .apx-pick.off a.alt .tag{background:transparent; color:#8E86C4; border-bottom:1px dashed var(--vdim)}
+.apx-pick .who{line-height:1.5}
+.apx-ask{border:2px solid var(--violet); background:#1A0F2E; color:#E8E4FF; padding:28px 28px 24px; max-width:min(92vw, 520px); font:400 15px/1.7 var(--sans)}
+.apx-ask::backdrop{background:rgba(8,4,16,.72)}
+.apx-ask .t{margin:0 0 10px; font:700 20px/1.35 var(--px); color:#fff}
+.apx-ask p{margin:0}
+.apx-ask b{color:var(--gold)}
+.apx-ask .acts{display:flex; flex-wrap:wrap; gap:10px; margin-top:22px}
+.apx-ask .acts a{flex:1 1 200px; text-align:center; padding:14px 10px; font:700 15px/1.2 var(--px); white-space:nowrap}
+.apx-ask .acts a.s{background:var(--teal); color:#04342C}
+.apx-ask .acts a.k{border:1px solid var(--violet); color:var(--vsoft)}
+.apx-ask .acts a:hover{background:#fff; color:#140A24; border-color:#fff}
+.apx-ask .x{position:absolute; top:6px; right:8px; border:0; background:transparent; color:#8E86C4; font-size:22px; line-height:1; cursor:pointer; padding:6px}
+@media(max-width:820px){ .apx-pick .tag i{display:block; margin:0 0 2px} }
