@@ -612,12 +612,17 @@ sfpc_css('../');
 
 <?php if ($tab === 'summary'):
   /* ── 접수 현황 ── */
-  $rows = all("SELECT t.region, t.category, t.track, t.onsite, t.school_manual,
+  $rows = all("SELECT t.region, t.category, t.track, t.kind, t.onsite, t.school_manual,
                       (SELECT COUNT(*) FROM sfpc_members m WHERE m.team_id = t.id) AS n
                FROM sfpc_teams t WHERE t.contest = ? AND t.status = 'submitted'", [SFPC_CONTEST]);
   $tot = ['teams' => 0, 'people' => 0, 'participant' => 0, 'observer' => 0, 'onsite_t' => 0, 'onsite_p' => 0, 'manual' => 0];
   $grid = [];   /* [지역][구분] = [팀, 명] */
+  /* 정식 · 시범(학생) · 교사 묶음별 [팀, 명]. mid 는 시범 가운데 중학교 — 공부하기를 수료하면 정식으로 넘어간다. */
+  $split = ['official' => [0, 0], 'demo' => [0, 0], 'mid' => [0, 0], 'teacher' => [0, 0]];
   foreach ($rows as $r) {
+    $sk = $r['kind'] === 'teacher' ? 'teacher' : ($r['track'] === 'participant' ? 'official' : 'demo');
+    $split[$sk][0]++; $split[$sk][1] += (int)$r['n'];
+    if ($sk === 'demo' && $r['category'] === 'middle') { $split['mid'][0]++; $split['mid'][1] += (int)$r['n']; }
     $tot['teams']++; $tot['people'] += (int)$r['n']; $tot[$r['track']]++;
     if ((int)$r['onsite']) { $tot['onsite_t']++; $tot['onsite_p'] += (int)$r['n']; }
     if ((int)$r['school_manual'] && $r['category'] !== 'preteacher') $tot['manual']++;
@@ -654,10 +659,21 @@ sfpc_css('../');
   <div class="statgrid">
     <div class="stat"><div class="k">접수 팀</div><div class="v"><?= $tot['teams'] ?></div><div class="s">지도교사 <?= $coaches ?>명</div></div>
     <div class="stat"><div class="k">참가 인원</div><div class="v"><?= $tot['people'] ?></div><div class="s">팀원 기준</div></div>
-    <div class="stat"><div class="k">정식 · 시범</div><div class="v"><?= $tot['participant'] ?> · <?= $tot['observer'] ?></div><div class="s">팀 수</div></div>
+    <div class="stat"><div class="k">정식참가자</div><div class="v"><?= $split['official'][1] ?></div><div class="s"><?= $split['official'][0] ?>팀 · 아래 표에 구분별 인원</div></div>
     <?php $hostOnline = (int)col("SELECT COUNT(*) FROM sfpc_teams WHERE contest = ? AND status = 'submitted' AND kind = 'student' AND region = ? AND onsite = 0", [SFPC_CONTEST, $host]); ?>
     <div class="stat"><div class="k"><?= h($host) ?> 오프라인 참가</div><div class="v"><?= $tot['onsite_p'] ?></div><div class="s"><?= $tot['onsite_t'] ?>팀 · <?= h($host) ?> 학생 팀 중 온라인 <?= $hostOnline ?>팀</div></div>
   </div>
+  <div class="scrollx" style="display:inline-block; max-width:100%; margin-top:14px"><table class="sfpc-grid sfpc-split" id="split" style="min-width:0">
+    <thead><tr><th>구분</th><th>팀</th><th>인원</th></tr></thead>
+    <tbody>
+      <tr><td>정식참가자</td><td><?= $split['official'][0] ?></td><td><b><?= $split['official'][1] ?></b></td></tr>
+      <tr><td>시범참가자 (학생)
+        <?php if ($split['mid'][0]): ?><br><span class="small muted">이 중 중학교 <?= $split['mid'][0] ?>팀 <?= $split['mid'][1] ?>명은 공부하기를 수료하면 정식참가자가 됩니다</span><?php endif; ?></td>
+        <td><?= $split['demo'][0] ?></td><td><b><?= $split['demo'][1] ?></b></td></tr>
+      <tr><td>교사 · 예비교사</td><td><?= $split['teacher'][0] ?></td><td><b><?= $split['teacher'][1] ?></b></td></tr>
+      <tr class="sum"><td>합계</td><td><?= $tot['teams'] ?></td><td><?= $tot['people'] ?></td></tr>
+    </tbody>
+  </table></div>
   <?php if ($tot['manual']): ?>
     <p class="small" style="margin:10px 0 0">학교를 직접 입력한 팀이 <b><?= $tot['manual'] ?></b>곳 있습니다.
       <a href="?tab=teams&flag=manual">확인하기</a></p>
