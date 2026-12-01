@@ -123,16 +123,15 @@ $site = site_name();
 .lp-side .rgn svg{display:block; width:100%; height:auto; overflow:visible; filter:drop-shadow(0 0 7px rgba(127,119,221,.55))}
 .lp-side .rgn .sd{fill:#0E0720; stroke:#4A3F8A; stroke-width:.8; transform:translateY(3px)}
 .lp-side .rgn .up{transition:transform .16s cubic-bezier(.2,.9,.3,1.4)}
-.lp-side .rgn .nk,.lp-side .rgn .sk{fill:#241A45; stroke:#7F77DD; stroke-width:.8; stroke-linejoin:round}
-.lp-side .rgn .l0{fill:#2A1F4C; stroke:#140A24; stroke-width:.4}
-.lp-side .rgn .l1{fill:#5148A6; stroke:#140A24; stroke-width:.4} .lp-side .rgn .l2{fill:#7067CC; stroke:#140A24; stroke-width:.4}
-.lp-side .rgn .l3{fill:#958EE8; stroke:#140A24; stroke-width:.4} .lp-side .rgn .l4{fill:#CECBF6; stroke:#140A24; stroke-width:.4}
+.lp-side .rgn .ol{fill:none; stroke:#958EE8; stroke-width:1.8; stroke-linejoin:round; transition:stroke .16s}
+.lp-side .rgn .fc{fill:#3B3080; transition:fill .16s}
 .lp-side .rgn .cur{fill:none; stroke:#C9FFF0; stroke-width:1.1; stroke-linecap:round; stroke-dasharray:7 60; animation:lpRgn 3.4s linear infinite}
 @keyframes lpRgn{to{stroke-dashoffset:-134}}
 .lp-side .rgn span{display:inline-block; margin-top:8px; padding-bottom:4px; border-bottom:1px dashed var(--teal)}
 .lp-side .rgn:hover,.lp-side .rgn:focus-visible{color:#FAC775; outline:none}
 .lp-side .rgn:hover .up,.lp-side .rgn:focus-visible .up{transform:translateY(-5px)}
-.lp-side .rgn:hover .nk,.lp-side .rgn:hover .sk,.lp-side .rgn:focus-visible .nk,.lp-side .rgn:focus-visible .sk{stroke:#C9FFF0}
+.lp-side .rgn:hover .ol,.lp-side .rgn:focus-visible .ol{stroke:#C9FFF0}
+.lp-side .rgn:hover .fc,.lp-side .rgn:focus-visible .fc{fill:#4A3F9A}
 .lp-side .rgn:hover span,.lp-side .rgn:focus-visible span{border-color:#FAC775}
 @media (prefers-reduced-motion:reduce){ .lp-side .rgn .cur{animation:none} .lp-side .rgn .up{transition:none} }
 
@@ -196,19 +195,14 @@ $site = site_name();
       <?php if ($state !== 'before'): ?>
         <div class="cnt"><b><?= number_format($teamCnt) ?><i>팀</i></b>현재 접수</div>
         <?php if (sfpc_region_open()):
-          /* 지역별 현황으로 가는 단추 — 작은 한반도. 접수한 팀이 있는 시도는 밝게 켜진다 (sfpc_region.php 와 같은 밝기 규칙) */
-          $mini = require __DIR__ . '/sfpc_region_mini.php';
-          $byRegion = [];
-          foreach (all("SELECT region, COUNT(*) AS n FROM sfpc_teams WHERE contest = ? AND status = 'submitted' GROUP BY region", [SFPC_CONTEST]) as $r) $byRegion[$r['region']] = (int)$r['n'];
-          $mx = max(1, ...array_values($byRegion ?: [1])); ?>
+          /* 지역별 현황으로 가는 단추 — 작은 한반도 (남북을 한 색으로) */
+          $mini = require __DIR__ . '/sfpc_region_mini.php'; ?>
           <a class="rgn" href="sfpc_region.php" aria-label="지역별 접수 현황 보기">
             <svg viewBox="-4 -6 108 <?= $mini['h'] + 16 ?>" aria-hidden="true">
               <path class="sd" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
               <g class="up">
-                <path class="nk" d="<?= $mini['nk'] ?>"/><path class="sk" d="<?= $mini['sk'] ?>"/>
-                <?php foreach ($mini['r'] as $k => $d): $n = $byRegion[$k] ?? 0; $lv = $n ? min(4, 1 + (int)floor(3.999 * sqrt($n / $mx) * .82)) : 0; ?>
-                  <path class="l<?= $lv ?>" d="<?= $d ?>"/>
-                <?php endforeach; ?>
+                <?php /* 테두리를 먼저 긋고 면을 그 위에 덮는다 — 남북이 맞닿은 선이 가려져 한 덩어리로 보인다 */ ?>
+                <path class="ol" d="<?= $mini['nk'] . $mini['sk'] ?>"/><path class="fc" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
                 <path class="cur" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
               </g>
             </svg>
