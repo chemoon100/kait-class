@@ -5,7 +5,7 @@
    17개 시도의 접수 팀 · 인원을 지도와 표로 보여 준다. 누구나 본다 (로그인 필요 없음).
    · 숫자는 접수 자료에서 바로 센다 — 취소 · 반려한 팀은 빼고.
    · 표에는 지역마다 가장 먼저 접수한 학교 이름을 하나 적는다 (학생 팀만. 교사 · 예비교사 팀은 학교가 없다). 팀명은 내놓지 않는다.
-   · 지도는 sfpc_region_map.js 의 좌표로 그린다. 지역에 마우스를 올리면(휴대폰은 누르면) 그 지역이 떠오르고 옆 칸에 구분별 숫자가 나온다.
+   · 지도는 sfpc_region_map.js 의 좌표로 그린다. 접수한 팀이 있는 지역은 켜지고 없는 지역은 어둡다 (팀 수로 밝기를 나누지 않는다). 지역에 마우스를 올리면(휴대폰은 누르면) 그 지역이 떠오르고 옆 칸에 구분별 숫자가 나온다.
    · 스크립트가 꺼져 있어도 아래 표는 그대로 보인다.
    공개 전(sfpc_region_open 이 꺼져 있을 때)에는 운영진만 볼 수 있다. 운영 > SFPC > 설정에서 켠다.
    ═══════════════════════════════════════════════ */
@@ -87,10 +87,7 @@ sfpc_css();
 .rg .lb text{font:700 11px/1 var(--px); fill:#EEEDFE; text-anchor:middle; paint-order:stroke; stroke:rgba(20,10,36,.85); stroke-width:3px; stroke-linejoin:round; pointer-events:none}
 .rg .lb .c{font-size:10px; fill:var(--gold)}
 .rg.l0{--wire:#4A3F8A; --fill:rgba(42,31,76,.35)} .rg.l0 .lb text{fill:#8C84C6} .rg.l0 .tp .cur{stroke:#7F77DD; opacity:.7}
-.rg.l1{--wire:#7F77DD; --fill:rgba(127,119,221,.26)}
-.rg.l2{--wire:#8C85E2; --fill:rgba(127,119,221,.40)}
-.rg.l3{--wire:#A19AEC; --fill:rgba(132,124,226,.54)}
-.rg.l4{--wire:#BDB8F5; --fill:rgba(146,138,236,.70)}
+.rg.l1{--wire:#A19AEC; --fill:rgba(132,124,226,.54)}
 @media (hover:hover){ #rgxLand.jit{filter:url(#rgxJit)} }
 /* 한 지역을 가리키는 동안 나머지는 색을 뺀다 */
 .rg .tp .face,.rg .lay use{transition:fill .18s, stroke .18s, stroke-opacity .18s}
@@ -267,10 +264,10 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
      그래야 충남이 올라올 때 대전 · 세종이 그 위가 아니라 아래에 남는다. */
   const G = {}, W = {};
   const sameRegion = (e, k) => { const t = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.rg'); return !!t && t.dataset.k === k; };
-  /* 밝기는 팀 수 그대로 네 단계 — 1~2 · 3~9 · 10~24 · 25팀 이상. 가장 많은 지역을 기준으로 삼으면 접수 초반에 한 곳만 하얗게 튄다 */
-  const level = n => !n ? 0 : n < 3 ? 1 : n < 10 ? 2 : n < 25 ? 3 : 4;
+  /* 색은 두 가지뿐 — 접수한 팀이 있으면 켜지고(l1), 없으면 어둡다(l0). 팀 수로 밝기를 나누면 인구가 많은 지역만 밝아진다. 숫자는 이름표 · 옆 칸 · 표에 있다 */
+  const level = n => n ? 1 : 0;
   for (const k of ORDER) {
-    const t = tot(k), lv = level(t[0]);   /* 접수 팀이 많을수록 밝게 */
+    const t = tot(k), lv = level(t[0]);
     $('rgxDefs').append(el('path', { id: 'rgxP-' + k, d: MAP.r[k].d, 'fill-rule': 'evenodd' }));
     const cls = 'rg l' + lv + (k === HOST ? ' host' : '');
     const w = el('g', { class: cls, 'data-k': k });
