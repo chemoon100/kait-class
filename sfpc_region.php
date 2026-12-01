@@ -87,10 +87,10 @@ sfpc_css();
 .rg .lb text{font:700 11px/1 var(--px); fill:#EEEDFE; text-anchor:middle; paint-order:stroke; stroke:rgba(20,10,36,.85); stroke-width:3px; stroke-linejoin:round; pointer-events:none}
 .rg .lb .c{font-size:10px; fill:var(--gold)}
 .rg.l0{--wire:#4A3F8A; --fill:rgba(42,31,76,.35)} .rg.l0 .lb text{fill:#8C84C6} .rg.l0 .tp .cur{stroke:#7F77DD; opacity:.7}
-.rg.l1{--wire:#7F77DD; --fill:rgba(127,119,221,.24)}
-.rg.l2{--wire:#958EE8; --fill:rgba(127,119,221,.44)}
-.rg.l3{--wire:#B4AEF6; --fill:rgba(140,132,232,.66)}
-.rg.l4{--wire:#E3E0FF; --fill:rgba(170,163,246,.86)}
+.rg.l1{--wire:#7F77DD; --fill:rgba(127,119,221,.26)}
+.rg.l2{--wire:#8C85E2; --fill:rgba(127,119,221,.40)}
+.rg.l3{--wire:#A19AEC; --fill:rgba(132,124,226,.54)}
+.rg.l4{--wire:#BDB8F5; --fill:rgba(146,138,236,.70)}
 .rg.host{--wire:#FAC775}
 @media (hover:hover){ #rgxLand.jit{filter:url(#rgxJit)} }
 /* 한 지역을 가리키는 동안 나머지는 색을 뺀다 */
@@ -268,9 +268,10 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
      그래야 충남이 올라올 때 대전 · 세종이 그 위가 아니라 아래에 남는다. */
   const G = {}, W = {};
   const sameRegion = (e, k) => { const t = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.rg'); return !!t && t.dataset.k === k; };
-  const max = Math.max(1, ...ORDER.map(k => tot(k)[0]));
+  /* 밝기는 팀 수 그대로 네 단계 — 1~2 · 3~9 · 10~24 · 25팀 이상. 가장 많은 지역을 기준으로 삼으면 접수 초반에 한 곳만 하얗게 튄다 */
+  const level = n => !n ? 0 : n < 3 ? 1 : n < 10 ? 2 : n < 25 ? 3 : 4;
   for (const k of ORDER) {
-    const t = tot(k), lv = t[0] ? Math.min(4, 1 + Math.floor(3.999 * Math.sqrt(t[0] / max) * .82)) : 0;   /* 접수 팀이 많을수록 밝게 */
+    const t = tot(k), lv = level(t[0]);   /* 접수 팀이 많을수록 밝게 */
     $('rgxDefs').append(el('path', { id: 'rgxP-' + k, d: MAP.r[k].d, 'fill-rule': 'evenodd' }));
     const cls = 'rg l' + lv + (k === HOST ? ' host' : '');
     const w = el('g', { class: cls, 'data-k': k });
