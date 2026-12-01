@@ -118,6 +118,7 @@ sfpc_css();
 .rgx-card .k{font:700 11px/1 var(--px); color:var(--teal)}
 .rgx-card h2{margin:10px 0 0; font:700 30px/1.2 var(--px); color:#fff; display:flex; align-items:center; gap:10px}
 .rgx-card h2 .tag{font-size:10px; color:#140A24; background:var(--gold); padding:4px 6px; border:0; border-radius:0}
+.rgx-card h2 .tag[hidden]{display:none}
 .rgx-card .sum{margin:6px 0 16px; font:700 15px/1.4 var(--px); color:var(--gold)}
 .rgx-card .sum.zero{color:#8C84C6}
 .rgx-card ul{list-style:none; margin:0; padding:0; border-top:1px dashed var(--vdim)}
