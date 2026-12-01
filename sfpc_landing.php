@@ -118,6 +118,8 @@ $site = site_name();
 .lp-side .cnt{margin-top:38px; font-size:12px; color:#AFA9EC}
 .lp-side .cnt b{display:block; margin-bottom:8px; font-size:36px; line-height:1; color:#fff; font-weight:700}
 .lp-side .cnt b i{font-style:normal; font-size:12px; color:#AFA9EC; margin-left:6px}
+.lp-side .cnt .rgn{display:block; width:max-content; margin:12px 0 0 auto; padding-bottom:4px; color:var(--teal); text-decoration:none; border-bottom:1px dashed var(--teal)}
+.lp-side .cnt .rgn:hover{color:#FAC775; border-color:#FAC775}
 
 @media(max-width:860px){
   .lp-top{padding:16px 20px 0}
@@ -132,6 +134,7 @@ $site = site_name();
   .lp-side{text-align:left; display:flex; align-items:flex-end; gap:30px}
   .lp-side .n{font-size:48px}
   .lp-side .cnt{margin-top:0}
+  .lp-side .cnt .rgn{margin-left:0}
   .lp-side .cnt b{font-size:24px}
 }
 </style>
@@ -176,7 +179,7 @@ $site = site_name();
         <div><div class="n"><?= h($dday) ?></div><div class="l"><?= h($ddayLabel) ?></div></div>
       <?php endif; ?>
       <?php if ($state !== 'before'): ?>
-        <div class="cnt"><b><?= number_format($teamCnt) ?><i>팀</i></b>현재 접수</div>
+        <div class="cnt"><b><?= number_format($teamCnt) ?><i>팀</i></b>현재 접수<?php if (sfpc_region_open()): ?><a class="rgn" href="sfpc_region.php">&gt; 지역별 현황 보기</a><?php endif; ?></div>
       <?php endif; ?>
     </div>
   </div>

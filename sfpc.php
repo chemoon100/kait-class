@@ -57,6 +57,7 @@ sfpc_preview_bar();
       <dl class="abx-spec">
         <div><dt>지금</dt><dd><?php if ($state === 'open'): ?><b class="apx-st on">접수 중</b><?php elseif ($state === 'before'): ?><b class="apx-st wait">접수 예정</b><?php else: ?><b class="apx-st end">접수 마감</b><?php endif; ?></dd></div>
         <div><dt>접수 기간</dt><dd><?= h(sfpc_period_text()) ?></dd></div>
+        <?php if (sfpc_region_open() && $state !== 'before'): ?><div><dt>접수 현황</dt><dd><a href="sfpc_region.php">&gt; 지역별 현황 보기</a></dd></div><?php endif; ?>
         <div><dt>참가 방법</dt><dd><?= h($host) ?> 학생 팀은 대회장, 그 밖의 팀은 온라인</dd></div>
       </dl>
     </header>

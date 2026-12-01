@@ -83,6 +83,7 @@ const SFPC_DEFAULTS = [
   'sfpc_schedule'     => '',                     // 첫 화면에 보일 대회 일정 (마크다운)
   'sfpc_privacy'      => '',                     // 개인정보 수집·이용 안내 (마크다운). 비면 기본 문구
   'sfpc_contact'      => 'sfpcadmin@gmail.com',
+  'sfpc_region_open'  => '0',                    // '지역별 접수 현황' 화면 공개 (sfpc_region.php) — 켜면 첫 화면과 접수 화면에 링크가 생긴다
   'sfpc_about_open'   => '0',                    // '대회 안내' 화면 공개 — 켜면 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 대회 설명이 그리로 옮겨 간다
   'sfpc_about'        => '',                     // 대회 안내 본문 (마크다운). 비면 sfpc_about_default() 의 기본 글
   'sfpc_site'         => '1',                    // 이 사이트 전체가 SFPC 사이트다 — 위쪽 메뉴를 접수 · 공부하기 · 준비하기 · 도전하기 · 스코어보드로 바꾸고,
@@ -886,6 +887,7 @@ function sfpc_about_default(): string {
   return $md;
 }
 function sfpc_about_open(): bool { return sfpc_setting('sfpc_about_open') === '1'; }
+function sfpc_region_open(): bool { return sfpc_setting('sfpc_region_open') === '1'; }
 
 const SFPC_STAFF_NAV = ['problems', 'tags', 'results', 'lessons', 'assessments'];   /* 운영진만 */
 /* 기존 화면을 막고, 위쪽 메뉴에서 불 켤 항목을 돌려준다.

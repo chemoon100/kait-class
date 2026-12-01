@@ -544,7 +544,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('sfpc_privacy', trim((string)($_POST['privacy'] ?? '')));
     setting_set('sfpc_contact', sfpc_clean((string)($_POST['contact'] ?? ''), 100));
     setting_set('sfpc_about', $about);
-    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
+    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
     redirect_with('설정을 저장했습니다.');
   }
 
@@ -1476,6 +1476,13 @@ sfpc_css('../');
           <span class="muted">공개 전에 방문자가 보는 화면</span></td></tr>
       </table>
       <p class="small muted" style="margin:12px 0 16px">지도교사 한 사람의 화면은 <a href="?tab=coaches">지도교사</a> 탭의 "관리 → 내 팀 화면 보기"에서 봅니다.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>지역별 접수 현황</legend>
+      <label class="chk"><input type="checkbox" name="region_open" value="1"<?= sfpc_region_open() ? ' checked' : '' ?>>
+        "지역별 접수 현황" 화면 공개 <span class="muted small">— 시도별 접수 팀 · 인원을 지도와 표로 누구에게나 보여 줍니다 (학교명 · 팀명은 나오지 않습니다). 켜면 첫 화면의 "현재 접수" 아래와 접수 화면에 링크가 생깁니다 ·
+        <a href="../sfpc_region.php" target="_blank" rel="noopener">화면 보기</a></span></label>
     </fieldset>
 
     <fieldset>
