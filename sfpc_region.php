@@ -91,7 +91,6 @@ sfpc_css();
 .rg.l2{--wire:#8C85E2; --fill:rgba(127,119,221,.40)}
 .rg.l3{--wire:#A19AEC; --fill:rgba(132,124,226,.54)}
 .rg.l4{--wire:#BDB8F5; --fill:rgba(146,138,236,.70)}
-.rg.host{--wire:#FAC775}
 @media (hover:hover){ #rgxLand.jit{filter:url(#rgxJit)} }
 /* 한 지역을 가리키는 동안 나머지는 색을 뺀다 */
 .rg .tp .face,.rg .lay use{transition:fill .18s, stroke .18s, stroke-opacity .18s}
