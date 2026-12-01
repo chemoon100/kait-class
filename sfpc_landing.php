@@ -118,22 +118,22 @@ $site = site_name();
 .lp-side .cnt{margin-top:38px; font-size:12px; color:#AFA9EC}
 .lp-side .cnt b{display:block; margin-bottom:8px; font-size:36px; line-height:1; color:#fff; font-weight:700}
 .lp-side .cnt b i{font-style:normal; font-size:12px; color:#AFA9EC; margin-left:6px}
-/* 지역별 현황 단추 — 작은 한반도. 올리면 떠오른다 */
+/* 지역별 현황 단추 — 작은 한반도. 테두리가 이따금 찌르르 떨고, 올리면 떠오르며 계속 떤다 */
 .lp-side .rgn{display:block; width:144px; margin:18px 0 0 auto; text-align:center; text-decoration:none; color:var(--teal); font-size:12px}
 .lp-side .rgn svg{display:block; width:100%; height:auto; overflow:visible; filter:drop-shadow(0 0 7px rgba(127,119,221,.55))}
-.lp-side .rgn .sd{fill:#0E0720; stroke:#4A3F8A; stroke-width:.8; transform:translateY(3px)}
+.lp-side .rgn .sd{fill:#0E0720; stroke:#4A3F8A; stroke-width:.8; stroke-linejoin:round; transform:translateY(3px)}
 .lp-side .rgn .up{transition:transform .16s cubic-bezier(.2,.9,.3,1.4)}
-.lp-side .rgn .ol{fill:none; stroke:#958EE8; stroke-width:1.8; stroke-linejoin:round; transition:stroke .16s}
-.lp-side .rgn .fc{fill:#3B3080; transition:fill .16s}
-.lp-side .rgn .cur{fill:none; stroke:#C9FFF0; stroke-width:1.1; stroke-linecap:round; stroke-dasharray:7 60; animation:lpRgn 3.4s linear infinite}
-@keyframes lpRgn{to{stroke-dashoffset:-134}}
+.lp-side .rgn .fc{fill:#3B3080; stroke:#958EE8; stroke-width:.9; stroke-linejoin:round; transition:fill .16s, stroke .16s}
+.lp-side .rgn .zap{fill:none; stroke:#C9FFF0; stroke-width:1.1; stroke-linejoin:round; filter:url(#lpZap); opacity:0; animation:lpZap 4.2s steps(1) infinite}
+@keyframes lpZap{0%,57%{opacity:0} 58%{opacity:.95} 60%{opacity:.2} 62%{opacity:1} 65%{opacity:.35} 67%{opacity:.9} 70%{opacity:.1} 72%{opacity:.8} 75%,100%{opacity:0}}
+@keyframes lpZapOn{0%{opacity:1} 30%{opacity:.45} 55%{opacity:.95} 80%{opacity:.6}}
 .lp-side .rgn span{display:inline-block; margin-top:8px; padding-bottom:4px; border-bottom:1px dashed var(--teal)}
 .lp-side .rgn:hover,.lp-side .rgn:focus-visible{color:#FAC775; outline:none}
 .lp-side .rgn:hover .up,.lp-side .rgn:focus-visible .up{transform:translateY(-5px)}
-.lp-side .rgn:hover .ol,.lp-side .rgn:focus-visible .ol{stroke:#C9FFF0}
-.lp-side .rgn:hover .fc,.lp-side .rgn:focus-visible .fc{fill:#4A3F9A}
+.lp-side .rgn:hover .fc,.lp-side .rgn:focus-visible .fc{fill:#4A3F9A; stroke:#C9FFF0}
+.lp-side .rgn:hover .zap,.lp-side .rgn:focus-visible .zap{animation:lpZapOn .32s steps(1) infinite}
 .lp-side .rgn:hover span,.lp-side .rgn:focus-visible span{border-color:#FAC775}
-@media (prefers-reduced-motion:reduce){ .lp-side .rgn .cur{animation:none} .lp-side .rgn .up{transition:none} }
+@media (prefers-reduced-motion:reduce){ .lp-side .rgn .zap{animation:none; opacity:0} .lp-side .rgn .up{transition:none} }
 
 @media(max-width:860px){
   .lp-top{padding:16px 20px 0}
@@ -195,15 +195,18 @@ $site = site_name();
       <?php if ($state !== 'before'): ?>
         <div class="cnt"><b><?= number_format($teamCnt) ?><i>팀</i></b>현재 접수</div>
         <?php if (sfpc_region_open()):
-          /* 지역별 현황으로 가는 단추 — 작은 한반도 (남북을 한 색으로) */
+          /* 지역별 현황으로 가는 단추 — 작은 한반도 (남북 한 덩어리 + 섬). 테두리가 이따금 찌르르 떨고, 올리면 떠오르며 계속 떤다 */
           $mini = require __DIR__ . '/sfpc_region_mini.php'; ?>
           <a class="rgn" href="sfpc_region.php" aria-label="지역별 접수 현황 보기">
-            <svg viewBox="-4 -6 108 <?= $mini['h'] + 16 ?>" aria-hidden="true">
-              <path class="sd" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
+            <svg viewBox="-5 -7 110 <?= $mini['h'] + 17 ?>" aria-hidden="true">
+              <defs><filter id="lpZap" x="-15%" y="-15%" width="130%" height="130%">
+                <feTurbulence type="fractalNoise" baseFrequency=".09 .6" numOctaves="2" seed="3" result="n"><animate attributeName="seed" values="3;11;6;17;9;14;4;19" dur=".45s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence>
+                <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+                <feGaussianBlur in="d" stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="d"/></feMerge></filter></defs>
+              <path class="sd" d="<?= $mini['d'] ?>"/>
               <g class="up">
-                <?php /* 테두리를 먼저 긋고 면을 그 위에 덮는다 — 남북이 맞닿은 선이 가려져 한 덩어리로 보인다 */ ?>
-                <path class="ol" d="<?= $mini['nk'] . $mini['sk'] ?>"/><path class="fc" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
-                <path class="cur" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
+                <path class="fc" d="<?= $mini['d'] ?>"/>
+                <path class="zap" d="<?= $mini['d'] ?>"/>
               </g>
             </svg>
             <span>지역별 현황 &gt;</span>
