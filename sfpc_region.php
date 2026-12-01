@@ -78,7 +78,11 @@ sfpc_css();
 .rg .s0 use,.rg .s1 use,.rg .s2 use{fill:#120922; fill-opacity:.82; stroke:var(--wire); stroke-opacity:.38; stroke-width:1; stroke-linejoin:round}
 .rg .s1{transform:translateY(calc(var(--lift) / 3))} .rg .s2{transform:translateY(calc(var(--lift) * 2 / 3))}
 .rg .tp{transform:translateY(var(--lift))}
-.rg .tp .face{fill:var(--fill); stroke:var(--wire); stroke-width:1.2; stroke-linejoin:round}
+.rg .tp .face{fill:var(--fill)}
+/* 테두리 — 켜진 지역끼리 붙어 있어도 갈라져 보이게, 밝은 선(rim) 밑에 어두운 띠(gap)를 깐다 */
+.rg .tp .gap{fill:none; stroke:#140A24; stroke-width:0; stroke-linejoin:round}
+.rg.l1 .tp .gap,.rg.on .tp .gap{stroke-width:4.2; stroke-opacity:.92}
+.rg .tp .rim{fill:none; stroke:var(--wire); stroke-width:1.2; stroke-linejoin:round}
 /* 테두리를 따라 흐르는 전류 */
 .rg .tp .cur{fill:none; stroke:#C9FFF0; stroke-width:1.6; stroke-linecap:round; stroke-dasharray:10 150; animation:rgxFlow 3.2s linear infinite; filter:url(#rgxGlow)}
 .rg:nth-child(3n) .tp .cur{animation-duration:4.1s; stroke-dasharray:6 110} .rg:nth-child(3n+1) .tp .cur{animation-duration:2.6s; animation-direction:reverse}
@@ -90,15 +94,18 @@ sfpc_css();
 .rg.l1{--wire:#A19AEC; --fill:rgba(132,124,226,.54)}
 @media (hover:hover){ #rgxLand.jit{filter:url(#rgxJit)} }
 /* 한 지역을 가리키는 동안 나머지는 색을 뺀다 */
-.rg .tp .face,.rg .lay use{transition:fill .18s, stroke .18s, stroke-opacity .18s}
+.rg .tp .face,.rg .tp .rim,.rg .lay use{transition:fill .18s, stroke .18s, stroke-opacity .18s}
 .rg .lb,.rg .tp .cur,.rgx-flag{transition:opacity .18s}
 #rgxLand.dim .rg:not(.on){--wire:#40356E; --fill:rgba(30,20,56,.34)}
 #rgxLand.dim .rg:not(.on) .lay use{stroke-opacity:.3}
 #rgxLand.dim .rg:not(.on) .tp .cur{opacity:0}
 #rgxLand.dim .rg:not(.on) .lb{opacity:.42}
 .rgx-flag.dim{opacity:.25}
+/* 광역시는 도보다 조금 높다 — 높이는 팀 수가 아니라 광역시냐 도냐만 뜻한다. 같은 색으로 켜져도 턱이 져서 구분된다 */
+.rg.metro{--lift:-12px}
 /* 올렸을 때 — 떠오르고, 색이 갈라지고, 치지직 */
 .rg.on{--lift:-30px; --wire:#C9FFF0; --fill:rgba(93,202,165,.42)}
+.rg.metro.on{--lift:-34px}
 .rg .tp .zp{display:none; fill:none; stroke:#C9FFF0; stroke-width:2}
 .rg.on .tp .zp{display:block; filter:url(#rgxZap)}
 .rg.on .tp .cur{stroke:#fff; stroke-width:2.4; stroke-dasharray:18 46; animation-duration:.7s}
@@ -269,12 +276,12 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
   for (const k of ORDER) {
     const t = tot(k), lv = level(t[0]);
     $('rgxDefs').append(el('path', { id: 'rgxP-' + k, d: MAP.r[k].d, 'fill-rule': 'evenodd' }));
-    const cls = 'rg l' + lv + (k === HOST ? ' host' : '');
+    const cls = 'rg l' + lv + (k === HOST ? ' host' : '') + (METRO.includes(k) ? ' metro' : '');
     const w = el('g', { class: cls, 'data-k': k });
     for (const c of ['s0', 's1', 's2']) { const lay = el('g', { class: 'lay ' + c }); lay.append(el('use', { href: '#rgxP-' + k })); w.append(lay); }
     const g = el('g', { class: cls, tabindex: 0, role: 'button', 'data-k': k, 'aria-label': k + ' ' + t[0] + '팀 ' + t[1] + '명' });
     const tp = el('g', { class: 'lay tp' });
-    for (const c of ['rgb a', 'rgb b', 'face', 'zp', 'cur']) tp.append(el('use', { class: c, href: '#rgxP-' + k }));
+    for (const c of ['rgb a', 'rgb b', 'face', 'gap', 'rim', 'zp', 'cur']) tp.append(el('use', { class: c, href: '#rgxP-' + k }));
     const lb = el('g', { class: 'lb' }), [x, y] = MAP.r[k].l;
     lb.append(el('text', { x, y: y + 4 }, k));
     if (!METRO.includes(k)) lb.append(el('text', { class: 'c', x, y: y + 17 }, t[0] ? t[0] + '팀' : ''));
@@ -289,7 +296,9 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
     g.addEventListener('blur', () => { if (!moving) show(pinned); });
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pin(k); } });
   }
-  const depth = [...ORDER].sort((a, b) => MAP.r[a].l[1] - MAP.r[b].l[1]);
+  /* 먼 곳부터. 광역시는 도보다 높으니 도를 다 그린 뒤에 얹는다 */
+  const far = (a, b) => MAP.r[a].l[1] - MAP.r[b].l[1];
+  const depth = [...ORDER.filter(k => !METRO.includes(k)).sort(far), ...ORDER.filter(k => METRO.includes(k)).sort(far)];
   function stack(up) {   /* 먼 곳부터 차례로. up 이 있으면 그 윗면만 맨 위로 */
     const had = document.activeElement; moving = true;
     for (const k of depth) $('rgxWalls').append(W[k]);
@@ -327,7 +336,7 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
   function sparks(k) {
     clearInterval(sparkT); $('rgxSparks').replaceChildren();
     if (!k || still) return;
-    const p = $('rgxP-' + k), L = p.getTotalLength();
+    const p = $('rgxP-' + k), L = p.getTotalLength(), up = METRO.includes(k) ? 34 : 30;
     const draw = () => {
       const out = [];
       for (let n = 0; n < 4; n++) {
@@ -335,7 +344,7 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
         for (let i = 0; i < 7; i++) {
           const q = p.getPointAtLength((at + i * (5 + Math.random() * 9)) % L);
           if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > 30) break;
-          prev = q; pts.push((q.x + (Math.random() - .5) * 13).toFixed(1) + ',' + (q.y - 30 + (Math.random() - .5) * 13).toFixed(1));
+          prev = q; pts.push((q.x + (Math.random() - .5) * 13).toFixed(1) + ',' + (q.y - up + (Math.random() - .5) * 13).toFixed(1));
         }
         if (pts.length > 2) out.push(el('polyline', { points: pts.join(' '), class: n % 2 ? 't' : '' }));
       }
