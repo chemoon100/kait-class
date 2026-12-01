@@ -118,8 +118,23 @@ $site = site_name();
 .lp-side .cnt{margin-top:38px; font-size:12px; color:#AFA9EC}
 .lp-side .cnt b{display:block; margin-bottom:8px; font-size:36px; line-height:1; color:#fff; font-weight:700}
 .lp-side .cnt b i{font-style:normal; font-size:12px; color:#AFA9EC; margin-left:6px}
-.lp-side .cnt .rgn{display:block; width:max-content; margin:12px 0 0 auto; padding-bottom:4px; color:var(--teal); text-decoration:none; border-bottom:1px dashed var(--teal)}
-.lp-side .cnt .rgn:hover{color:#FAC775; border-color:#FAC775}
+/* 지역별 현황 단추 — 작은 한반도. 올리면 떠오른다 */
+.lp-side .rgn{display:block; width:144px; margin:18px 0 0 auto; text-align:center; text-decoration:none; color:var(--teal); font-size:12px}
+.lp-side .rgn svg{display:block; width:100%; height:auto; overflow:visible; filter:drop-shadow(0 0 7px rgba(127,119,221,.55))}
+.lp-side .rgn .sd{fill:#0E0720; stroke:#4A3F8A; stroke-width:.8; transform:translateY(3px)}
+.lp-side .rgn .up{transition:transform .16s cubic-bezier(.2,.9,.3,1.4)}
+.lp-side .rgn .nk,.lp-side .rgn .sk{fill:#241A45; stroke:#7F77DD; stroke-width:.8; stroke-linejoin:round}
+.lp-side .rgn .l0{fill:#2A1F4C; stroke:#140A24; stroke-width:.4}
+.lp-side .rgn .l1{fill:#5148A6; stroke:#140A24; stroke-width:.4} .lp-side .rgn .l2{fill:#7067CC; stroke:#140A24; stroke-width:.4}
+.lp-side .rgn .l3{fill:#958EE8; stroke:#140A24; stroke-width:.4} .lp-side .rgn .l4{fill:#CECBF6; stroke:#140A24; stroke-width:.4}
+.lp-side .rgn .cur{fill:none; stroke:#C9FFF0; stroke-width:1.1; stroke-linecap:round; stroke-dasharray:7 60; animation:lpRgn 3.4s linear infinite}
+@keyframes lpRgn{to{stroke-dashoffset:-134}}
+.lp-side .rgn span{display:inline-block; margin-top:8px; padding-bottom:4px; border-bottom:1px dashed var(--teal)}
+.lp-side .rgn:hover,.lp-side .rgn:focus-visible{color:#FAC775; outline:none}
+.lp-side .rgn:hover .up,.lp-side .rgn:focus-visible .up{transform:translateY(-5px)}
+.lp-side .rgn:hover .nk,.lp-side .rgn:hover .sk,.lp-side .rgn:focus-visible .nk,.lp-side .rgn:focus-visible .sk{stroke:#C9FFF0}
+.lp-side .rgn:hover span,.lp-side .rgn:focus-visible span{border-color:#FAC775}
+@media (prefers-reduced-motion:reduce){ .lp-side .rgn .cur{animation:none} .lp-side .rgn .up{transition:none} }
 
 @media(max-width:860px){
   .lp-top{padding:16px 20px 0}
@@ -134,7 +149,7 @@ $site = site_name();
   .lp-side{text-align:left; display:flex; align-items:flex-end; gap:30px}
   .lp-side .n{font-size:48px}
   .lp-side .cnt{margin-top:0}
-  .lp-side .cnt .rgn{margin-left:0}
+  .lp-side .rgn{margin:0; width:96px}
   .lp-side .cnt b{font-size:24px}
 }
 </style>
@@ -179,7 +194,27 @@ $site = site_name();
         <div><div class="n"><?= h($dday) ?></div><div class="l"><?= h($ddayLabel) ?></div></div>
       <?php endif; ?>
       <?php if ($state !== 'before'): ?>
-        <div class="cnt"><b><?= number_format($teamCnt) ?><i>팀</i></b>현재 접수<?php if (sfpc_region_open()): ?><a class="rgn" href="sfpc_region.php">&gt; 지역별 현황 보기</a><?php endif; ?></div>
+        <div class="cnt"><b><?= number_format($teamCnt) ?><i>팀</i></b>현재 접수</div>
+        <?php if (sfpc_region_open()):
+          /* 지역별 현황으로 가는 단추 — 작은 한반도. 접수한 팀이 있는 시도는 밝게 켜진다 (sfpc_region.php 와 같은 밝기 규칙) */
+          $mini = require __DIR__ . '/sfpc_region_mini.php';
+          $byRegion = [];
+          foreach (all("SELECT region, COUNT(*) AS n FROM sfpc_teams WHERE contest = ? AND status = 'submitted' GROUP BY region", [SFPC_CONTEST]) as $r) $byRegion[$r['region']] = (int)$r['n'];
+          $mx = max(1, ...array_values($byRegion ?: [1])); ?>
+          <a class="rgn" href="sfpc_region.php" aria-label="지역별 접수 현황 보기">
+            <svg viewBox="-4 -6 108 <?= $mini['h'] + 16 ?>" aria-hidden="true">
+              <path class="sd" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
+              <g class="up">
+                <path class="nk" d="<?= $mini['nk'] ?>"/><path class="sk" d="<?= $mini['sk'] ?>"/>
+                <?php foreach ($mini['r'] as $k => $d): $n = $byRegion[$k] ?? 0; $lv = $n ? min(4, 1 + (int)floor(3.999 * sqrt($n / $mx) * .82)) : 0; ?>
+                  <path class="l<?= $lv ?>" d="<?= $d ?>"/>
+                <?php endforeach; ?>
+                <path class="cur" d="<?= $mini['nk'] . $mini['sk'] ?>"/>
+              </g>
+            </svg>
+            <span>지역별 현황 &gt;</span>
+          </a>
+        <?php endif; ?>
       <?php endif; ?>
     </div>
   </div>

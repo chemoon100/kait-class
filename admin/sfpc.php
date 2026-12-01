@@ -1481,7 +1481,7 @@ sfpc_css('../');
     <fieldset>
       <legend>지역별 접수 현황</legend>
       <label class="chk"><input type="checkbox" name="region_open" value="1"<?= sfpc_region_open() ? ' checked' : '' ?>>
-        "지역별 접수 현황" 화면 공개 <span class="muted small">— 시도별 접수 팀 · 인원을 지도와 표로 누구에게나 보여 줍니다 (학교명 · 팀명은 나오지 않습니다). 켜면 첫 화면의 "현재 접수" 아래와 접수 화면에 링크가 생깁니다 ·
+        "지역별 접수 현황" 화면 공개 <span class="muted small">— 시도별 접수 팀 · 인원을 지도와 표로 누구에게나 보여 줍니다 (표에 지역마다 가장 먼저 접수한 학교 이름이 하나씩 나옵니다. 팀명은 나오지 않습니다). 켜면 첫 화면의 "현재 접수" 아래와 접수 화면에 링크가 생깁니다 ·
         <a href="../sfpc_region.php" target="_blank" rel="noopener">화면 보기</a></span></label>
     </fieldset>
 

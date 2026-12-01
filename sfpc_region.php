@@ -3,7 +3,8 @@
    sfpc_region.php — 지역별 접수 현황
 
    17개 시도의 접수 팀 · 인원을 지도와 표로 보여 준다. 누구나 본다 (로그인 필요 없음).
-   · 숫자는 접수 자료에서 바로 센다 — 취소 · 반려한 팀은 빼고. 학교명 · 팀명은 내놓지 않는다.
+   · 숫자는 접수 자료에서 바로 센다 — 취소 · 반려한 팀은 빼고.
+   · 표에는 지역마다 가장 먼저 접수한 학교 이름을 하나 적는다 (학생 팀만. 교사 · 예비교사 팀은 학교가 없다). 팀명은 내놓지 않는다.
    · 지도는 sfpc_region_map.js 의 좌표로 그린다. 지역에 마우스를 올리면(휴대폰은 누르면) 그 지역이 떠오르고 옆 칸에 구분별 숫자가 나온다.
    · 스크립트가 꺼져 있어도 아래 표는 그대로 보인다.
    공개 전(sfpc_region_open 이 꺼져 있을 때)에는 운영진만 볼 수 있다. 운영 > SFPC > 설정에서 켠다.
@@ -33,6 +34,13 @@ $colSum = [];
 foreach ($cats as $i => $_) $colSum[$i] = $sum(array_column($data, $i));
 $total = $sum($rowSum);
 $regionsIn = count(array_filter($rowSum, fn($c) => $c[0] > 0));
+/* 지역마다 가장 먼저 접수한 학교 — 학생 팀 가운데 접수가 가장 이른 팀의 학교. 취소 · 반려한 팀은 건너뛴다.
+   목록에 없어 직접 입력한 학교는 운영진이 확인하기 전이라 이름 대신 '확인 중'으로 적는다. */
+$first = [];
+foreach (all("SELECT region, school_name, school_manual FROM sfpc_teams
+              WHERE contest = ? AND status = 'submitted' AND kind = 'student' ORDER BY created_at, id", [SFPC_CONTEST]) as $row) {
+  if (!isset($first[$row['region']])) $first[$row['region']] = (int)$row['school_manual'] ? '' : (string)$row['school_name'];
+}
 $cell = fn(array $c) => $c[0] ? $c[0] . '팀 <span>' . $c[1] . '명</span>' : '·';
 
 page_head(['title' => '지역별 접수 현황 · ' . sfpc_setting('sfpc_title'), 'root' => '', 'user' => $u, 'nav' => 'sfpc']);
@@ -139,11 +147,14 @@ sfpc_css();
 .rgx-chips button.on,.rgx-chips button:hover,.rgx-chips button:focus-visible{border-style:solid; border-color:var(--teal); background:rgba(93,202,165,.14); color:#fff; outline:none}
 
 .rgx-scroll{overflow-x:auto}
-table.rgx-grid{border-collapse:collapse; width:100%; min-width:680px; font-size:14px; background:none}
+table.rgx-grid{border-collapse:collapse; width:100%; min-width:860px; font-size:14px; background:none}
 table.rgx-grid th,table.rgx-grid td{padding:9px 12px; text-align:right; border:0; border-bottom:1px dashed var(--vdim); white-space:nowrap; background:none; color:var(--vsoft)}
 table.rgx-grid th{font:700 11px/1.4 var(--px); color:var(--violet); border-bottom:1px solid var(--violet)}
 table.rgx-grid th:first-child,table.rgx-grid td:first-child{text-align:left; font-family:var(--px); font-weight:700; color:#EEEDFE}
 table.rgx-grid td.z{color:#4B4380}
+table.rgx-grid th.fs,table.rgx-grid td.fs{text-align:left; padding-left:22px}
+table.rgx-grid td.fs{color:#EEEDFE}
+table.rgx-grid td.fs.wait{color:#5A5296; font-size:13px}
 table.rgx-grid td span{color:#9D96D6; margin-left:5px; font-size:13px}
 table.rgx-grid tbody tr{cursor:pointer}
 table.rgx-grid tbody tr.on td,table.rgx-grid tbody tr:hover td{background:rgba(93,202,165,.12)}
@@ -217,15 +228,18 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
     <section>
       <h2><i>02</i>표로 보기</h2>
       <div class="rgx-scroll"><table class="rgx-grid" id="rgxGrid">
-        <thead><tr><th>지역</th><?php foreach (SFPC_CATS as $c): ?><th><?= h($c['label']) ?></th><?php endforeach; ?><th>합계</th></tr></thead>
+        <thead><tr><th>지역</th><?php foreach (SFPC_CATS as $c): ?><th><?= h($c['label']) ?></th><?php endforeach; ?><th>합계</th><th class="fs">첫 접수 학교</th></tr></thead>
         <tbody>
         <?php foreach (SFPC_REGIONS as $r): ?>
           <tr data-k="<?= h($r) ?>"><td><?= h($r) ?><?= $r === $host ? '<span class="hostmark">개최지</span>' : '' ?></td>
             <?php foreach ($data[$r] as $c): ?><td class="<?= $c[0] ? '' : 'z' ?>"><?= $cell($c) ?></td><?php endforeach; ?>
-            <td class="<?= $rowSum[$r][0] ? '' : 'z' ?>"><?= $cell($rowSum[$r]) ?></td></tr>
+            <td class="<?= $rowSum[$r][0] ? '' : 'z' ?>"><?= $cell($rowSum[$r]) ?></td>
+            <?php if (!isset($first[$r])): ?><td class="fs wait">첫 학교를 기다립니다</td>
+            <?php elseif ($first[$r] === ''): ?><td class="fs wait">확인 중</td>
+            <?php else: ?><td class="fs"><?= h($first[$r]) ?></td><?php endif; ?></tr>
         <?php endforeach; ?>
         </tbody>
-        <tfoot><tr><td>합계</td><?php foreach ($colSum as $c): ?><td><?= $cell($c) ?></td><?php endforeach; ?><td><?= $cell($total) ?></td></tr></tfoot>
+        <tfoot><tr><td>합계</td><?php foreach ($colSum as $c): ?><td><?= $cell($c) ?></td><?php endforeach; ?><td><?= $cell($total) ?></td><td class="fs"></td></tr></tfoot>
       </table></div>
     </section>
 
