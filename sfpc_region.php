@@ -7,6 +7,7 @@
    · 표에는 지역마다 가장 먼저 접수한 학교 이름을 하나 적는다 (학생 팀만. 교사 · 예비교사 팀은 학교가 없다). 팀명은 내놓지 않는다.
    · 지도는 sfpc_region_map.js 의 좌표로 그린다. 접수한 팀이 있는 지역은 켜지고 없는 지역은 어둡다 (팀 수로 밝기를 나누지 않는다). 지역에 마우스를 올리면(휴대폰은 누르면) 그 지역이 떠오르고 옆 칸에 구분별 숫자가 나온다.
    · 스크립트가 꺼져 있어도 아래 표는 그대로 보인다.
+   · 지도 경계의 출처(통계청 센서스용 행정구역경계 2013, southkorea/southkorea-maps)는 sfpc_region_map.js 머리에 적어 두었다. 화면에는 적지 않는다.
    공개 전(sfpc_region_open 이 꺼져 있을 때)에는 운영진만 볼 수 있다. 운영 > SFPC > 설정에서 켠다.
    ═══════════════════════════════════════════════ */
 declare(strict_types=1);
@@ -163,7 +164,6 @@ table.rgx-grid tbody tr{cursor:pointer}
 table.rgx-grid tbody tr.on td,table.rgx-grid tbody tr:hover td{background:rgba(93,202,165,.12)}
 table.rgx-grid tfoot td{border-top:1px solid var(--violet); border-bottom:0; color:#fff; font-weight:700}
 table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; background:var(--gold); padding:3px 5px}
-.rgx-src{margin:40px 0 0; padding-top:14px; border-top:1px dashed var(--vdim); font-size:12px; color:#6F68A8}
 
 @media (max-width:900px){
   .rgx-stage{grid-template-columns:1fr; gap:22px}
@@ -246,7 +246,6 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
       </table></div>
     </section>
 
-    <p class="rgx-src">지도 경계: 통계청 센서스용 행정구역경계(2013)를 단순화한 것 (southkorea/southkorea-maps). 작은 섬은 덜어 냈고, 먼 섬은 안쪽으로 당겨 그렸습니다.</p>
   </div>
 </div>
 
