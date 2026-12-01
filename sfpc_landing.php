@@ -203,7 +203,7 @@ $site = site_name();
                 <feTurbulence type="fractalNoise" baseFrequency=".09 .6" numOctaves="2" seed="3" result="n"><animate attributeName="seed" values="3;11;6;17;9;14;4;19" dur=".45s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence>
                 <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
                 <feGaussianBlur in="d" stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="d"/></feMerge></filter></defs>
-              <path class="sd" d="<?= $mini['d'] ?>"/>
+              <path class="sd" d="<?= $mini['sd'] ?>"/>
               <g class="up">
                 <path class="fc" d="<?= $mini['d'] ?>"/>
                 <path class="zap" d="<?= $mini['d'] ?>"/>
