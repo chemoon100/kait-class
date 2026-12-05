@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 20;
+const SFPC_SCHEMA = 21;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -358,12 +358,17 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
     db()->prepare("UPDATE sfpc_rounds SET from_at = ?, to_at = ? WHERE contest = ? AND kind = 'ready' AND sort = ? AND from_at = '' AND to_at = ''")->execute([$f, $t, SFPC_CONTEST, $n]);
   $sch = (string)sfpc_setting('sfpc_schedule');
   if ($sch !== '' && SFPC_CONTEST === '2026') {
-    $new = preg_replace_callback('/^(\s*[-*]?\s*준비하기\s*[:：]\s*)(.*)$/mu', fn($m) => strpos($m[2], '13:00') !== false ? $m[0]
-      : $m[1] . '2027년 1월 13일(수) ~ 1월 14일(목) · 매일 13:00, 21:00 (회당 2시간 · 4회 중 원하는 회에 참가)', $sch);
+    $new = preg_replace_callback('/^(\s*[-*]?\s*준비하기\s*[:：]\s*)(.*)$/mu', fn($m) => strpos($m[2], '오후 1시') !== false ? $m[0]
+      : $m[1] . '2027년 1월 13일(수) · 14일(목) 매일 오후 1시~3시, 오후 9시~11시 · 4회 중 1회 이상 참여', $sch);
     if (is_string($new) && $new !== $sch) setting_set('sfpc_schedule', $new);
   }
   if (!db()->query("SELECT 1 FROM settings WHERE key = 'sfpc_mail_guide'")->fetchColumn() && is_file(__DIR__ . '/sfpc_mail_guide.txt'))
     setting_set('sfpc_mail_guide', trim((string)file_get_contents(__DIR__ . '/sfpc_mail_guide.txt')));
+  /* 21 — 준비하기 문구를 "오후 1시~3시, 오후 9시~11시 · 4회 중 1회 이상 참여"로 (12/6). 먼저 넣어 둔 안내 글의 그 문장만 바꾼다 */
+  $mg = (string)sfpc_setting('sfpc_mail_guide');
+  $mg2 = str_replace('2027년 1월 13일(수)과 14일(목)에 각각 오후 1시, 오후 9시에 시작하며(모두 4회, 회당 2시간), 팀마다 가능한 회에 참가하면 됩니다. 여러 회에 참가해도 됩니다.',
+                     '2027년 1월 13일(수)과 14일(목), 매일 오후 1시~3시와 오후 9시~11시에 열립니다(모두 4회). 4회 중 1회 이상 참여하면 됩니다.', $mg);
+  if ($mg2 !== $mg) setting_set('sfpc_mail_guide', $mg2);
   /* 학교 목록이 비어 있으면 함께 넣어 둔 목록으로 채운다 — 설치만 하면 학교 찾기가 바로 된다 */
   if ((int)db()->query("SELECT COUNT(*) FROM sfpc_schools")->fetchColumn() === 0 && sfpc_schools_load_bundled() > 0) {
     setting_set('sfpc_schools_at', now());

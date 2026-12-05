@@ -663,7 +663,8 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .abx-poster button{display:block; width:100%; padding:8px; border:1px dashed var(--violet); border-radius:0; background:rgba(127,119,221,.08); cursor:zoom-in; transition:transform .15s, border-color .15s}
 .abx-poster button:hover,.abx-poster button:focus-visible{border-style:solid; border-color:var(--teal); transform:translateY(-3px); outline:none}
 .abx-poster img{display:block; width:100%; height:auto}
-.abx-poster figcaption{display:flex; justify-content:space-between; gap:10px; margin-top:10px; font:700 11px/1.6 var(--px); color:var(--violet)}
+.abx-poster figcaption{display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 10px; margin-top:10px; font:700 11px/1.6 var(--px); color:var(--violet)}
+.abx-poster figcaption .dl{display:flex; flex-wrap:wrap; gap:4px 12px}
 .abx-poster figcaption a{color:var(--teal); text-decoration:none; border-bottom:1px dashed var(--teal)}
 .abx-poster figcaption a:hover{color:var(--gold); border-color:var(--gold)}
 .abx-poster-big{padding:0; border:1px solid var(--violet); background:#140A24; max-width:min(94vw, 760px); max-height:94vh; overflow:auto}

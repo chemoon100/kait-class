@@ -61,7 +61,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
      <?php if ($poster): ?>
       <figure class="abx-poster">
         <button type="button" id="abxPosterBtn" aria-label="포스터 크게 보기"><img src="<?= asset('sfpc_poster_2026_s.jpg') ?>" width="520" height="736" alt="<?= h(sfpc_setting('sfpc_title')) ?> 포스터 — 일시 2027년 1월 4일~15일, 장소 청주대학교 및 온라인(ZOOM), 신청 2026년 11월 30일~2027년 1월 3일 sfpc.kr"></button>
-        <figcaption><span>&gt; 누르면 크게 봅니다</span><a href="<?= asset('sfpc_poster_2026.png') ?>" download="2026-SFPC-poster.png">포스터 내려받기</a></figcaption>
+        <figcaption><span>&gt; 누르면 확대 !</span><span class="dl"><a href="<?= asset('sfpc_poster_2026.png') ?>" download="2026-SFPC-poster.png">포스터 내려받기</a><?php if (is_file(__DIR__ . '/sfpc_notice_2026.pdf')): ?><a href="<?= asset('sfpc_notice_2026.pdf') ?>" download="KAIT-2026-SFPC-충북-개최-안내.pdf">공문 내려받기</a><?php endif; ?></span></figcaption>
       </figure>
       <dialog class="abx-poster-big" id="abxPosterBig" aria-label="포스터">
         <img src="<?= asset('sfpc_poster_2026.jpg') ?>" width="1000" height="1414" alt="" loading="lazy">
