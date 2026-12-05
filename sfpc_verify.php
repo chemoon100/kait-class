@@ -48,7 +48,7 @@ sfpc_css();
 <div class="wrap loginwrap" style="max-width:480px; padding-top:44px">
   <div class="logincard sfpc-form">
     <h1>이메일 인증</h1>
-    <p class="small muted" style="margin:-8px 0 10px">대회 안내와 팀 계정 안내를 아래 주소로 보내 드립니다. 받을 수 있는 주소인지 확인합니다.</p>
+    <p class="small muted" style="margin:-8px 0 10px">SFPC 안내와 팀 계정 안내를 아래 주소로 보내 드립니다. 받을 수 있는 주소인지 확인합니다.</p>
     <span class="sfpc-verify-mail"><?= h($coach['email']) ?></span>
 
     <?php if ($msg): ?><div class="note ok"><?= h($msg) ?></div><?php endif; ?>

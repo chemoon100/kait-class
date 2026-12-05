@@ -158,7 +158,7 @@ sfpc_css('../');
 <div class="wrap sfpc-mon">
   <div class="phead"><h1>서버 모니터링</h1><span class="sub" id="monAt">불러오는 중…</span><span class="grow"></span>
     <label class="small" style="display:flex; gap:6px; align-items:center"><input type="checkbox" id="monSound"> 위험할 때 소리</label>
-    <a class="btn sm" href="sfpc.php?tab=rejudge">재채점</a><a class="btn sm" href="sfpc.php?tab=arena">준비 · 대회</a></div>
+    <a class="btn sm" href="sfpc.php?tab=rejudge">재채점</a><a class="btn sm" href="sfpc.php?tab=arena">준비 · 도전</a></div>
   <?php if ($msg): ?><div class="note ok"><?= h($msg) ?></div><?php endif; ?>
   <?php if ($err): ?><div class="note err"><?= h($err) ?></div><?php endif; ?>
   <div class="mon-banner" id="monBanner" hidden></div>

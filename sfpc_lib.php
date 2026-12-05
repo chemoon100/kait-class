@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 19;
+const SFPC_SCHEMA = 20;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -83,6 +83,7 @@ const SFPC_DEFAULTS = [
   'sfpc_schedule'     => '',                     // 첫 화면에 보일 대회 일정 (마크다운)
   'sfpc_privacy'      => '',                     // 개인정보 수집·이용 안내 (마크다운). 비면 기본 문구
   'sfpc_contact'      => 'sfpcadmin@gmail.com',
+  'sfpc_mail_guide'   => '',                     // 가입 인증 메일의 인증번호 아래에 붙는 안내 글 (글자 그대로). 비면 붙이지 않는다. 처음 값은 sfpc_mail_guide.txt
   'sfpc_region_open'  => '0',                    // '지역별 접수 현황' 화면 공개 (sfpc_region.php) — 켜면 첫 화면과 접수 화면에 링크가 생긴다
   'sfpc_about_open'   => '0',                    // '대회 안내' 화면 공개 — 켜면 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 대회 설명이 그리로 옮겨 간다
   'sfpc_about'        => '',                     // 대회 안내 본문 (마크다운). 비면 sfpc_about_default() 의 기본 글
@@ -347,6 +348,22 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
           ->execute([$login, '!', $name, now()]);
     }
   }
+  /* 20 — 준비하기 일시(12/5 확정): 1/13(수) · 14(목) 각각 13:00, 21:00 에 시작해 두 시간. 네 회 가운데 팀이 가능한 회에 들어온다(여러 회도 된다).
+          · 일시가 비어 있는 회차에만 넣는다 — 운영진이 이미 정한 값은 건드리지 않는다.
+          · 설정의 "일정" 글에서 준비하기 줄에 시각이 없으면 시각을 넣은 줄로 바꾼다.
+          · 가입 인증 메일에 붙는 안내 글이 아직 없으면 함께 넣어 둔 글(sfpc_mail_guide.txt)로 채운다. */
+  $readyAt = [1 => ['2027-01-13 13:00', '2027-01-13 15:00'], 2 => ['2027-01-13 21:00', '2027-01-13 23:00'],
+              3 => ['2027-01-14 13:00', '2027-01-14 15:00'], 4 => ['2027-01-14 21:00', '2027-01-14 23:00']];
+  if (SFPC_CONTEST === '2026') foreach ($readyAt as $n => [$f, $t])
+    db()->prepare("UPDATE sfpc_rounds SET from_at = ?, to_at = ? WHERE contest = ? AND kind = 'ready' AND sort = ? AND from_at = '' AND to_at = ''")->execute([$f, $t, SFPC_CONTEST, $n]);
+  $sch = (string)sfpc_setting('sfpc_schedule');
+  if ($sch !== '' && SFPC_CONTEST === '2026') {
+    $new = preg_replace_callback('/^(\s*[-*]?\s*준비하기\s*[:：]\s*)(.*)$/mu', fn($m) => strpos($m[2], '13:00') !== false ? $m[0]
+      : $m[1] . '2027년 1월 13일(수) ~ 1월 14일(목) · 매일 13:00, 21:00 (회당 2시간 · 4회 중 원하는 회에 참가)', $sch);
+    if (is_string($new) && $new !== $sch) setting_set('sfpc_schedule', $new);
+  }
+  if (!db()->query("SELECT 1 FROM settings WHERE key = 'sfpc_mail_guide'")->fetchColumn() && is_file(__DIR__ . '/sfpc_mail_guide.txt'))
+    setting_set('sfpc_mail_guide', trim((string)file_get_contents(__DIR__ . '/sfpc_mail_guide.txt')));
   /* 학교 목록이 비어 있으면 함께 넣어 둔 목록으로 채운다 — 설치만 하면 학교 찾기가 바로 된다 */
   if ((int)db()->query("SELECT COUNT(*) FROM sfpc_schools")->fetchColumn() === 0 && sfpc_schools_load_bundled() > 0) {
     setting_set('sfpc_schools_at', now());
@@ -732,7 +749,7 @@ function sfpc_is_onsite(string $region): bool {
 }
 /* 온라인 / 오프라인을 고를 수 있는 팀인지 — 개최 지역의 학생 팀만. 나머지는 언제나 온라인이고 티셔츠도 없다. */
 function sfpc_can_onsite(string $kind, string $region): bool { return $kind === 'student' && sfpc_is_onsite($region); }
-function sfpc_way_name(array $t): string { return (int)($t['onsite'] ?? 0) ? '오프라인(대회장)' : '온라인'; }
+function sfpc_way_name(array $t): string { return (int)($t['onsite'] ?? 0) ? '현장' : '온라인'; }
 /* 티셔츠 조사가 마감되었는지 */
 function sfpc_shirt_closed(): bool { $d = sfpc_ts(sfpc_setting('sfpc_shirt_due')); return $d > 0 && time() > $d + 59; }
 /* 교사 · 예비교사 팀은 옵저버 — 대회에 참가하지만 어떤 순위에도 나오지 않는다 */
@@ -822,9 +839,9 @@ function sfpc_gate(string $settingKey, string $title, ?array $u): bool {
   echo '<div class="wrap narrow"><div class="sfpc-soon">'
      . '<p class="sfpc-soon-k">' . h(sfpc_setting('sfpc_title')) . '</p>'
      . '<h1>' . h($title) . ' 화면은 준비 중입니다</h1>'
-     . '<p>대회 일정에 맞춰 열립니다. 지금은 참가 접수만 받고 있습니다.</p>'
+     . '<p>일정에 맞춰 열립니다. 지금은 참가 접수만 받고 있습니다.</p>'
      . ($schedule !== '' ? '<div class="md sfpc-soon-sch">' . md($schedule) . '</div>' : '')
-     . '<p style="margin-top:22px"><a class="btn primary" href="sfpc.php">대회 안내와 참가 접수</a></p>'
+     . '<p style="margin-top:22px"><a class="btn primary" href="sfpc.php">SFPC 안내와 참가 접수</a></p>'
      . '</div></div>';
   return false;
 }
@@ -848,30 +865,30 @@ const SFPC_NAV = [
 function sfpc_about_default(): string {
   $title = sfpc_setting('sfpc_title'); $host = sfpc_setting('sfpc_host_region');
   $schedule = trim(sfpc_setting('sfpc_schedule')); $contact = trim(sfpc_setting('sfpc_contact'));
-  $md  = "## SFPC는 어떤 대회인가요\n\n";
+  $md  = "## SFPC는 무엇인가요\n\n";
   $md .= "School Friends Programming Challenge — 학교 친구 프로그래밍 챌린지입니다.\n\n";
-  $md .= "- **누구나 도전하는 대회** — 프로그래밍에 관심 있는 학생이라면 누구나 참가할 수 있도록 문턱을 낮췄습니다. 출력문만 알아도 풀 수 있는 문제부터 시작합니다.\n";
+  $md .= "- **누구나 도전하는 SFPC** — 프로그래밍에 관심 있는 학생이라면 누구나 참가할 수 있도록 문턱을 낮췄습니다. 출력문만 알아도 풀 수 있는 문제부터 시작합니다.\n";
   $md .= "- **친구와 함께** — 순위와 시상보다 도전과 협력에 무게를 둡니다. 팀을 이뤄 같이 문제를 해결합니다.\n";
   $md .= "- **오픈북** — 책, 필기, 인터넷 자료를 모두 볼 수 있습니다.\n";
-  $md .= "- **정보 선생님이 만드는 대회** — 전국의 정보 교사들이 직접 문제를 내고 운영합니다. 교사와 예비교사도 팀으로 참가할 수 있습니다.\n\n";
+  $md .= "- **정보 선생님이 만드는 SFPC** — 전국의 정보 교사들이 직접 문제를 내고 운영합니다. 교사와 예비교사도 팀으로 참가할 수 있습니다.\n\n";
   $md .= "## {$title}\n\n";
   $md .= "- **참가 접수**: " . sfpc_period_text() . "\n";
-  $md .= "- **참가 방법**: {$host} 지역 학생 팀은 대회장에서, 그 밖의 팀은 온라인으로 참가합니다.\n";
+  $md .= "- **참가 방법**: {$host} 지역 학생 팀은 현장에서, 그 밖의 팀은 온라인으로 참가합니다.\n";
   $md .= "- **사용 언어**: C/C++, Python\n\n";
   $md .= "### 일정\n\n" . ($schedule !== '' ? $schedule : '공부하기 · 준비하기 · 도전하기 일정은 곧 알려 드립니다.') . "\n\n";
   $md .= "## 참가 대상과 구분\n\n";
   $md .= "전국의 중 · 고등학생, 현직 정보 교사, 사범대 컴퓨터교육과 재학생 · 졸업생이 참가할 수 있습니다.\n\n";
   $md .= "- **정식참가자** — 일반고 학생, '공부하기'를 수료한 중학생\n";
   $md .= "- **시범참가자** — 그 밖의 중학생, 특목 · 특성화고 학생, 교사 · 예비교사\n\n";
-  $md .= "시범참가자도 대회에 똑같이 참가합니다. 스코어보드에는 정식참가자와 따로 표시됩니다.\n\n";
+  $md .= "시범참가자도 SFPC에 똑같이 참가합니다. 스코어보드에는 정식참가자만 표시됩니다.\n\n";
   $md .= "## 팀 구성\n\n";
   $md .= "- **학생 팀** — 학생 2~4명과 지도교사 1명(소속 학교 정보 선생님). 신청은 지도교사가 합니다.\n";
   $md .= "- **교사 · 예비교사 팀** — 1~4명\n\n";
   $md .= "## 진행 순서\n\n";
   $md .= "1. **접수** — 지도교사가 가입하고 팀을 신청합니다. 마감 전까지 고칠 수 있습니다.\n";
   $md .= "2. **공부하기** — 기초 문제를 풀며 준비합니다. 중학생 팀은 수료하면 정식참가자가 됩니다.\n";
-  $md .= "3. **준비하기** — 본 대회와 같은 화면에서 미리 해 보는 모의 대회입니다.\n";
-  $md .= "4. **도전하기** — 본 대회입니다. 결과는 스코어보드에서 봅니다.\n\n";
+  $md .= "3. **준비하기** — 도전하기와 같은 환경에서 미리 경험해봅니다.\n";
+  $md .= "4. **도전하기** — 결과는 스코어보드에서 봅니다.\n\n";
   $md .= "## 지난 SFPC\n\n";
   $md .= "- **스코어보드**: [2021 제주](https://sfpc.kr/2021sfpc/) · [2022 경북](https://sfpc.kr/2022sfpc/) · [2023 전북](https://sfpc.kr/2023sfpc/) · [2024 충남](https://sfpc.kr/2024sfpc/) · [2025 세종 (영상)](https://youtu.be/N0jy7OsP4pY)\n";
   $md .= "- **기출 문항과 해설**: [연도별 기출 문항 · 해설 영상](https://www.kait.re.kr/sfpc-history) (2021~2025)\n\n";
@@ -879,7 +896,7 @@ function sfpc_about_default(): string {
   $md .= "- [2025 SFPC 세종 스코어보드 · 수상팀 영상](https://youtu.be/N0jy7OsP4pY)\n";
   $md .= "- [2025 SFPC 도전하기 해설 영상](https://www.youtube.com/playlist?list=PLA3BiFRc9ApkZCxDpIY2RysZ2dPkOGeHb)\n";
   $md .= "- [2025 SFPC 기출 문항](https://drive.google.com/drive/folders/1HT8arC6Yc4mtItiXFne5u0fjeYD_tK2-?usp=sharing)\n";
-  $md .= "- 대회 스케치 영상 · 중계 영상: [한국정보교사연합회 SFPC 소개](https://www.kait.re.kr/sfpc) · [KAIT 유튜브](https://www.youtube.com/@kaiteachers)\n";
+  $md .= "- 스케치 영상 · 중계 영상: [한국정보교사연합회 SFPC 소개](https://www.kait.re.kr/sfpc) · [KAIT 유튜브](https://www.youtube.com/@kaiteachers)\n";
   $md .= "- 교재: [SFPC와 함께하는 문제 해결 프로그래밍](https://www.kait.re.kr/sfpc교재)\n\n";
   $md .= "## 주최 · 문의\n\n";
   $md .= "- **주최**: 한국정보교사연합회(KAIT)\n";
@@ -1601,12 +1618,12 @@ function sfpc_mash_rank(): array {
    첫 화면과 우리 팀 화면에 크게 놓는다. 열려 있는 단계만 테두리에 전류가 흐르고, 나머지는 "준비 중"이다. */
 const SFPC_STAGES = [
   'study'   => ['공부하기',   'sfpc_study.php',   'STAGE 1', '기초 문제로 몸풀기'],
-  'ready'   => ['준비하기',   'sfpc_ready.php',   'STAGE 2', '시간 재고 모의 대회'],
-  'contest' => ['도전하기',   'sfpc_contest.php', 'STAGE 3', '본 대회'],
+  'ready'   => ['준비하기',   'sfpc_ready.php',   'STAGE 2', '도전하기 미리 경험'],
+  'contest' => ['도전하기',   'sfpc_contest.php', 'STAGE 3', '실전'],
   'board'   => ['스코어보드', 'sfpc_board.php',   'RESULT',  '순위 공개'],
 ];
 function sfpc_stage_tiles(string $root = '', string $cls = ''): void {
-  echo '<nav class="sfpc-stages ' . h($cls) . '" aria-label="대회 단계">';
+  echo '<nav class="sfpc-stages ' . h($cls) . '" aria-label="SFPC 단계">';
   foreach (SFPC_STAGES as $k => [$name, $href, $tag, $desc]) {
     $on = sfpc_setting('sfpc_' . $k . '_open') === '1' || ($k === 'board' && sfpc_setting('sfpc_board_url') !== '');
     echo '<a class="st' . ($on ? ' live' : ' soon') . '" href="' . h($root . $href) . '">'
@@ -1684,7 +1701,7 @@ function sfpc_home_banner(): void {
      . '<b>' . h(sfpc_setting('sfpc_title')) . '</b>'
      . '<span>' . ($st === 'open' ? '참가 접수 중' : '참가 접수 예정') . ' · ' . h(sfpc_period_text()) . '</span>'
      . '<span class="grow"></span>'
-     . '<a class="btn sm" href="sfpc.php">' . ($st === 'open' ? '참가 접수하기' : '대회 안내 보기') . '</a>'
+     . '<a class="btn sm" href="sfpc.php">' . ($st === 'open' ? '참가 접수하기' : 'SFPC 안내 보기') . '</a>'
      . '</div></div>';
 }
 

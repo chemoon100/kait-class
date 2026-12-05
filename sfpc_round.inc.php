@@ -26,7 +26,7 @@ if (!$team && !is_admin($u)) { ?>
 <div class="wrap narrow">
   <div class="phead"><h1><?= $NAME ?></h1><span class="sub"><?= h(sfpc_setting('sfpc_title')) ?></span></div>
   <div class="sfpc-soon" style="margin:20px 0"><h1>팀 계정으로 들어와 주세요</h1>
-    <p><?= $MAIN ? '본 대회는' : '준비하기(모의 대회)는' ?> 접수한 팀이 팀 계정으로 로그인해서 참가합니다.</p>
+    <p><?= $MAIN ? '도전하기는' : '준비하기는' ?> 접수한 팀이 팀 계정으로 로그인해서 참가합니다.</p>
     <p style="margin-top:20px"><a class="btn primary" href="<?= $u ? 'sfpc_teams.php' : 'login.php?next=' . rawurlencode($SELF) ?>"><?= $u ? '내 팀에서 팀 계정 확인하기' : '팀 계정으로 로그인' ?></a>
       <?php if ($boardOn): ?><a class="btn" href="sfpc_board.php">스코어보드 보기</a><?php endif; ?></p></div>
 </div>
@@ -41,7 +41,7 @@ $sc    = ($team && $c['state'] !== 'unset' && $c['state'] !== 'before') ? sfpc_i
 $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
 ?>
 <div class="sfpc-world sfpc-arcade">
-  <?php if (!$team): ?><div class="sfpc-world-note">운영진 미리 보기입니다. 시작 · 끝과 문제는 운영 &gt; SFPC &gt; 준비 · 대회에서 정합니다.</div><?php endif; ?>
+  <?php if (!$team): ?><div class="sfpc-world-note">운영진 미리 보기입니다. 시작 · 끝과 문제는 운영 &gt; SFPC &gt; 준비 · 도전에서 정합니다.</div><?php endif; ?>
   <?php if ($team) sfpc_notice_box($u); ?>
   <?php if (!$MAIN): /* 준비하기는 네 번 — 일정과 지금 보고 있는 회차 */ ?>
     <ol class="sfpc-rounds">
@@ -58,9 +58,9 @@ $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
 <?php if ($off): ?>
   <div class="sfpc-world-empty">접수가 취소된 팀은 참가할 수 없습니다. 지도 선생님께 확인해 주세요.</div>
 <?php elseif ($c['state'] === 'unset'): ?>
-  <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'MAIN CONTEST' : 'MOCK CONTEST' ?></span><h1><?= h($TITLE) ?></h1><p>대회 일시가 정해지면 여기에 안내합니다.</p></div>
+  <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'STAGE 3' : 'STAGE 2' ?></span><h1><?= h($TITLE) ?></h1><p>일시가 정해지면 여기에 안내합니다.</p></div>
 <?php elseif ($c['state'] === 'before'): ?>
-  <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'MAIN CONTEST' : 'MOCK CONTEST' ?></span><h1><?= h($TITLE) ?> — 곧 시작합니다</h1>
+  <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'STAGE 3' : 'STAGE 2' ?></span><h1><?= h($TITLE) ?> — 곧 시작합니다</h1>
     <p><?= h($fmt($c['from'])) ?> ~ <?= h(date('H:i', $c['to'])) ?> (<?= (int)round(($c['to'] - $c['from']) / 60) ?>분)</p></div>
   <div class="sfpc-count" id="cd" data-at="<?= $c['from'] ?>" data-now="<?= time() ?>">--:--:--</div>
   <ul class="sfpc-rules">

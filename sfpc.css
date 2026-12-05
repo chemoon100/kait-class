@@ -657,6 +657,20 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .abx-head .cmd{margin:0 0 18px; font:700 12px/1 var(--px); color:var(--teal)}
 .abx-head h1{margin:0; font:700 44px/1.2 var(--px); color:#EEEDFE; letter-spacing:0}
 .abx-head .lead{margin:20px 0 0; font-size:16px; line-height:1.75; color:var(--vsoft)}
+/* SFPC 안내의 포스터 — 머리 글 오른쪽에 작게(좁은 화면에서는 아래). 밝은 그림이 어두운 화면을 덮지 않게 점선 틀 안에 둔다 */
+.abx-head-p{display:grid; grid-template-columns:minmax(0, 1fr) 270px; gap:44px; align-items:start}
+.abx-poster{margin:0}
+.abx-poster button{display:block; width:100%; padding:8px; border:1px dashed var(--violet); border-radius:0; background:rgba(127,119,221,.08); cursor:zoom-in; transition:transform .15s, border-color .15s}
+.abx-poster button:hover,.abx-poster button:focus-visible{border-style:solid; border-color:var(--teal); transform:translateY(-3px); outline:none}
+.abx-poster img{display:block; width:100%; height:auto}
+.abx-poster figcaption{display:flex; justify-content:space-between; gap:10px; margin-top:10px; font:700 11px/1.6 var(--px); color:var(--violet)}
+.abx-poster figcaption a{color:var(--teal); text-decoration:none; border-bottom:1px dashed var(--teal)}
+.abx-poster figcaption a:hover{color:var(--gold); border-color:var(--gold)}
+.abx-poster-big{padding:0; border:1px solid var(--violet); background:#140A24; max-width:min(94vw, 760px); max-height:94vh; overflow:auto}
+.abx-poster-big::backdrop{background:rgba(10,5,20,.82)}
+.abx-poster-big img{display:block; width:100%; height:auto}
+.abx-poster-big button{position:sticky; bottom:12px; float:right; margin:0 12px 12px 0; padding:8px 12px; border:1px solid var(--violet); border-radius:0; background:#140A24; color:#EEEDFE; font:700 12px/1 var(--px); cursor:pointer}
+@media (max-width:860px){ .abx-head-p{grid-template-columns:1fr; gap:28px} .abx-poster{max-width:320px} }
 .abx-spec{margin:30px 0 0; border-top:1px solid var(--vdim)}
 .abx-spec div{display:flex; gap:20px; padding:11px 0; border-bottom:1px solid var(--vdim)}
 .abx-spec dt{flex:none; width:92px; font:700 12px/1.9 var(--px); color:var(--violet)}

@@ -50,7 +50,7 @@ if (!$team && !is_admin($u)) { ?>
 <div class="wrap narrow">
   <div class="phead"><h1>연습</h1><span class="sub"><?= h(sfpc_setting('sfpc_title')) ?></span></div>
   <div class="sfpc-soon" style="margin:20px 0"><h1>팀 계정으로 들어와 주세요</h1>
-    <p>연습은 대회에 접수한 팀이 팀 계정으로 로그인해서 하는 모의 대회입니다.</p>
+    <p>연습은 SFPC에 접수한 팀이 팀 계정으로 로그인해서 합니다.</p>
     <p style="margin-top:20px"><a class="btn primary" href="<?= $u ? 'sfpc_teams.php' : 'login.php?next=' . rawurlencode('sfpc_practice.php') ?>"><?= $u ? '내 팀에서 팀 계정 확인하기' : '팀 계정으로 로그인' ?></a></p></div>
 </div>
 <?php page_foot(); exit; }
@@ -64,7 +64,7 @@ $past  = $team ? all("SELECT * FROM sfpc_runs WHERE contest = ? AND team_id = ? 
 <div class="sfpc-world sfpc-arcade">
   <?php if ($msg): ?><div class="sfpc-world-note ok"><?= h($msg) ?></div><?php endif; ?>
   <?php if ($err): ?><div class="sfpc-world-note bad"><?= h($err) ?></div><?php endif; ?>
-  <?php if (!$team): ?><div class="sfpc-world-note">운영진 미리 보기입니다. 판을 시작할 수 없습니다 (팀 계정만). 세트와 시간은 운영 &gt; SFPC &gt; 준비 · 대회의 "연습"에서 정합니다.</div><?php endif; ?>
+  <?php if (!$team): ?><div class="sfpc-world-note">운영진 미리 보기입니다. 판을 시작할 수 없습니다 (팀 계정만). 세트와 시간은 운영 &gt; SFPC &gt; 준비 · 도전의 "연습"에서 정합니다.</div><?php endif; ?>
   <?php if ($team) sfpc_notice_box($u); ?>
 
 <?php if ($run): /* ── 판이 돌아가는 중 ── */
@@ -88,7 +88,7 @@ $past  = $team ? all("SELECT * FROM sfpc_runs WHERE contest = ? AND team_id = ? 
 
 <?php else: /* ── 시작 전 ── */ ?>
   <div class="sfpc-arena-h"><span class="tag">PRACTICE</span><h1>연습</h1>
-    <p>실제 대회처럼 <?= $MIN ?>분 동안 풉니다. 시작을 누르면 시계가 돌고, 멈출 수 없습니다. 다른 팀과 견주는 순위표는 없습니다.</p></div>
+    <p>도전하기처럼 <?= $MIN ?>분 동안 풉니다. 시작을 누르면 시계가 돌고, 멈출 수 없습니다. 다른 팀과 견주는 순위표는 없습니다.</p></div>
   <div class="sfpc-coins" aria-label="오늘 남은 도전 <?= max(0, $PER - $used) ?>판">
     <?php for ($i = 0; $i < $PER; $i++): ?><i class="<?= $i < $PER - $used ? 'on' : '' ?>"></i><?php endfor; ?>
     <span>오늘 남은 도전 <b><?= max(0, $PER - $used) ?></b> / <?= $PER ?> · 자정에 다시 찹니다</span>

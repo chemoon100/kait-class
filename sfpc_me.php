@@ -37,7 +37,7 @@ sfpc_css();
       <p class="tag"><?= h(sfpc_setting('sfpc_title')) ?></p>
       <h1><?= h($team['team_name']) ?></h1>
       <p class="sub"><?= h($team['school_name']) ?> · <?= h($team['region']) ?> · <?= h(SFPC_CATS[$team['category']]['label'] ?? '') ?>
-        · <?= (int)$team['onsite'] ? '오프라인(대회장) 참가' : '온라인 참가' ?></p>
+        · <?= (int)$team['onsite'] ? '현장 참가' : '온라인 참가' ?></p>
     </div>
     <div class="ids">
       <span>팀 계정 <code><?= h(sfpc_account_id($team)) ?></code></span>
@@ -47,14 +47,14 @@ sfpc_css();
 
   <?php if ($msg): ?><div class="note ok"><?= h($msg) ?></div><?php endif; ?>
   <?php if ($off): ?>
-    <div class="note err">이 팀은 접수가 <?= h(SFPC_STATUS_NAME[$team['status']] ?? '취소') ?> 상태여서 대회에 참가할 수 없습니다. 지도 선생님께 확인해 주세요.</div>
+    <div class="note err">이 팀은 접수가 <?= h(SFPC_STATUS_NAME[$team['status']] ?? '취소') ?> 상태여서 SFPC에 참가할 수 없습니다. 지도 선생님께 확인해 주세요.</div>
   <?php else: ?>
 
   <div class="sfpc-me-grid">
     <section class="sfpc-me-card char">
       <h2>우리 팀 캐릭터</h2>
       <canvas id="meChar" width="320" height="120" class="stage" role="img" aria-label="우리 팀 캐릭터"></canvas>
-      <p><?= $team['avatar'] !== '' ? '대회 화면과 스코어보드에 이 캐릭터로 나옵니다.' : '아직 꾸미지 않아 기본 캐릭터가 나옵니다. 우리 팀만의 캐릭터로 바꿔 보세요.' ?></p>
+      <p><?= $team['avatar'] !== '' ? '도전하기 화면과 스코어보드에 이 캐릭터로 나옵니다.' : '아직 꾸미지 않아 기본 캐릭터가 나옵니다. 우리 팀만의 캐릭터로 바꿔 보세요.' ?></p>
       <?php if (!$viewAs): ?><a class="btn primary sm" href="sfpc_char.php" style="margin-top:10px">캐릭터 꾸미기</a><?php endif; ?>
     </section>
 
@@ -73,7 +73,7 @@ sfpc_css();
   <?php sfpc_stage_tiles('', 'light'); ?>
 
   <?php if ($sched !== ''): ?>
-    <section class="sfpc-me-card" style="margin-top:14px"><h2>대회 일정</h2><div class="md"><?= md($sched) ?></div></section>
+    <section class="sfpc-me-card" style="margin-top:14px"><h2>일정</h2><div class="md"><?= md($sched) ?></div></section>
   <?php endif; ?>
   <?php endif; ?>
 </div>

@@ -15,7 +15,7 @@ require_once __DIR__ . '/../guard.php';
 require_once __DIR__ . '/../layout.php';
 $me = need_admin('../');
 
-const SFPC_TABS = ['summary' => '접수 현황', 'teams' => '팀 목록', 'coaches' => '지도교사', 'accounts' => '팀 계정', 'study' => '공부하기', 'arena' => '준비 · 대회', 'rejudge' => '재채점', 'log' => '변경 기록',
+const SFPC_TABS = ['summary' => '접수 현황', 'teams' => '팀 목록', 'coaches' => '지도교사', 'accounts' => '팀 계정', 'study' => '공부하기', 'arena' => '준비 · 도전', 'rejudge' => '재채점', 'log' => '변경 기록',
                   'schools' => '학교 목록', 'settings' => '설정'];
 const SFPC_COACH_ID_RE = '/^[A-Za-z][A-Za-z0-9_.-]{3,19}$/';
 $tab = (string)($_GET['tab'] ?? 'summary');
@@ -458,7 +458,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect_with('취소했습니다. 모든 제출을 예전 판정으로 되돌렸습니다.');
   }
   if ($act === 'round_conf') {
-    $r = sfpc_round((int)($_POST['rid'] ?? 0)); if (!$r) redirect_with('', '대회를 찾지 못했습니다.');
+    $r = sfpc_round((int)($_POST['rid'] ?? 0)); if (!$r) redirect_with('', '회차를 찾지 못했습니다.');
     $from = str_replace('T', ' ', trim((string)($_POST['from'] ?? ''))); $to = str_replace('T', ' ', trim((string)($_POST['to'] ?? '')));
     if ($from === '' && $to === '') {
       db()->prepare("UPDATE sfpc_rounds SET from_at = '', to_at = '' WHERE id = ?")->execute([$r['id']]);
@@ -526,7 +526,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $to   = str_replace('T', ' ', trim((string)($_POST['apply_to'] ?? '')));
     $host = (string)($_POST['host_region'] ?? '');
     $title = sfpc_clean((string)($_POST['title'] ?? ''), 40);
-    if ($title === '')                                 redirect_with('', '대회 이름을 입력하세요.');
+    if ($title === '')                                 redirect_with('', 'SFPC 이름을 입력하세요.');
     if (!sfpc_ts($from) || !sfpc_ts($to))              redirect_with('', '접수 기간을 날짜와 시각으로 입력하세요.');
     if (sfpc_ts($from) >= sfpc_ts($to))                redirect_with('', '접수 마감이 시작보다 뒤여야 합니다.');
     if (!in_array($host, SFPC_REGIONS, true))          redirect_with('', '개최 지역을 고르세요.');
@@ -542,6 +542,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('sfpc_shirt_due', ($sd !== '' && sfpc_ts($sd)) ? substr($sd, 0, 16) : '');
     setting_set('sfpc_schedule', trim((string)($_POST['schedule'] ?? '')));
     setting_set('sfpc_privacy', trim((string)($_POST['privacy'] ?? '')));
+    setting_set('sfpc_mail_guide', trim(str_replace("\r\n", "\n", (string)($_POST['mail_guide'] ?? ''))));
     setting_set('sfpc_contact', sfpc_clean((string)($_POST['contact'] ?? ''), 100));
     setting_set('sfpc_about', $about);
     foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
@@ -782,7 +783,7 @@ sfpc_css('../');
 
   <div class="sec">
     <h2><?= h($host) ?> 오프라인 참가 — 상의 사이즈</h2>
-    <p class="desc">오프라인(대회장) 참가를 고른 <?= h($host) ?> 학생 팀의 팀원 기준입니다. 지도교사와 온라인 팀은 들어 있지 않습니다.
+    <p class="desc">현장 참가를 고른 <?= h($host) ?> 학생 팀의 팀원 기준입니다. 지도교사와 온라인 팀은 들어 있지 않습니다.
       <?php $sd = sfpc_setting('sfpc_shirt_due'); ?><?= $sd !== '' ? '티셔츠 조사 마감: <b>' . h($sd) . '</b>' . (sfpc_shirt_closed() ? ' (마감됨 — 이 뒤에 오프라인으로 바꾼 팀은 변경 기록에 표시됩니다)' : '') : '티셔츠 조사 마감일은 설정 탭에서 정합니다.' ?></p>
     <?php if (!$tot['onsite_p']): ?>
       <div class="empty" style="padding:28px 20px">아직 오프라인 참가 팀이 없습니다.</div>
@@ -919,7 +920,7 @@ sfpc_css('../');
     <div class="stat"><div class="k">접수 팀</div><div class="v"><?= $at['all'] ?></div></div>
     <div class="stat"><div class="k">비밀번호 정함</div><div class="v"><?= $at['pw'] ?></div><div class="s">안 정함 <?= $at['all'] - $at['pw'] ?></div></div>
     <div class="stat"><div class="k">로그인함</div><div class="v"><?= $at['seen'] ?></div><div class="s">한 번이라도 들어온 팀</div></div>
-    <div class="stat"><div class="k">한 번도 안 함</div><div class="v"><?= $at['never'] ?></div><div class="s">대회 전에 연락할 팀</div></div>
+    <div class="stat"><div class="k">한 번도 안 함</div><div class="v"><?= $at['never'] ?></div><div class="s">도전하기 전에 연락할 팀</div></div>
     <div class="stat"><div class="k">지금 들어와 있음</div><div class="v"><?= $at['now'] ?></div><div class="s">최근 5분</div></div>
   </div>
   <div class="btnrow" style="margin:14px 0 10px; flex-wrap:wrap">
@@ -1159,13 +1160,13 @@ sfpc_css('../');
   <div class="note info">문제와 채점은 기존 "수업 · 평가" 묶음을 그대로 씁니다. 문제는 <b>잠근 채</b>(문제 모음에 안 보이게) 만들어 묶음에 담아 주세요.
     화면 공개: 준비하기 <?= $sw('sfpc_ready_open') ?> · 도전하기 <?= $sw('sfpc_contest_open') ?> (설정 탭) · 연습 <?= $sw('sfpc_practice_open') ?> (아래 "스코어보드 연동")</div>
 
-  <h2 style="font-size:17px; margin:22px 0 6px">대회 <span class="small muted" style="font-weight:400">· 준비하기 네 번과 도전하기 한 번. 모든 팀이 같은 시각에 시작해 같은 시각에 끝납니다</span></h2>
-  <p class="small muted" style="margin:0 0 10px">일시를 넣은 대회만 열립니다. 그 시간 밖에는 문제가 열리지 않고 제출도 받지 않습니다. 종료 전에 들어온 제출은 끝난 뒤에도 끝까지 채점합니다. "대회 ID"는 스코어보드 쪽에 알려 주는 번호입니다.</p>
+  <h2 style="font-size:17px; margin:22px 0 6px">회차 <span class="small muted" style="font-weight:400">· 준비하기 네 번과 도전하기 한 번. 모든 팀이 같은 시각에 시작해 같은 시각에 끝납니다</span></h2>
+  <p class="small muted" style="margin:0 0 10px">일시를 넣은 회차만 열립니다. 그 시간 밖에는 문제가 열리지 않고 제출도 받지 않습니다. 종료 전에 들어온 제출은 끝난 뒤에도 끝까지 채점합니다. "회차 ID"는 스코어보드 쪽에 알려 주는 번호입니다 (주소의 contests/ 뒤에 들어가는 숫자).</p>
   <?php foreach ($rounds as $rr): $tt = sfpc_round_time($rr); $np = count(sfpc_set_problems((int)$rr['set_id']));
     [$fw, $fa] = sfpc_feed_scope($rr); $ns = $tt['state'] === 'unset' ? 0 : (int)col("SELECT COUNT(*) FROM submissions s $fw", $fa); ?>
     <form method="post" class="sfpc-rj <?= $tt['state'] === 'open' ? 'running' : '' ?>" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap">
       <?= sfpc_csrf_field() ?><input type="hidden" name="rid" value="<?= (int)$rr['id'] ?>"><input type="hidden" name="set" value="<?= (int)$rr['set_id'] ?>">
-      <div style="min-width:150px"><span class="sfpc-flag">대회 ID <?= (int)$rr['id'] ?></span>
+      <div style="min-width:150px"><span class="sfpc-flag">회차 ID <?= (int)$rr['id'] ?></span>
         <h3 style="margin:4px 0 2px"><?= h($rr['title']) ?></h3>
         <span class="small muted"><?= ['unset' => '일시 미정', 'before' => '시작 전', 'open' => '진행 중', 'after' => '끝남'][$tt['state']] ?> · 문제 <?= $np ?>개 · 제출 <?= $ns ?>건</span></div>
       <div class="field" style="margin:0"><label class="small">시작</label><input type="datetime-local" name="from" value="<?= h(str_replace(' ', 'T', $rr['from_at'])) ?>"></div>
@@ -1182,18 +1183,18 @@ sfpc_css('../');
   <?php if ($newKey !== ''): ?><div class="note ok"><b>새 비밀 글자열 — 지금 한 번만 보입니다. 복사해서 스코어보드 담당자에게 안전하게 전해 주세요.</b><br>
     <code style="font-size:15px; user-select:all; word-break:break-all"><?= h($newKey) ?></code><br><span class="small">서버에는 이 글자열의 지문만 남기므로 다시 볼 수 없습니다. 잃어버리면 새로 만들면 됩니다 (옛 글자열은 그 순간부터 쓸 수 없습니다).</span></div><?php endif; ?>
   <div class="tablewrap"><table class="list"><tbody>
-    <tr><th style="width:150px">받아 가는 주소</th><td><code><?= h($base) ?>/sfpc_feed.php/contests/<b>대회 ID</b>/submissions?after=<b>번호</b></code><br><code><?= h($base) ?>/sfpc_feed.php/contests/<b>대회 ID</b>/judgements?after=<b>번호</b></code>
+    <tr><th style="width:150px">받아 가는 주소</th><td><code><?= h($base) ?>/sfpc_feed.php/contests/<b>회차 ID</b>/submissions?after=<b>번호</b></code><br><code><?= h($base) ?>/sfpc_feed.php/contests/<b>회차 ID</b>/judgements?after=<b>번호</b></code>
       <br><span class="small muted">after 를 빼면 전체를 내줍니다. 요청 머리말에 <code>Authorization: Bearer (비밀 글자열)</code> 이 있어야 합니다.<?= $base[4] !== 's' ? ' <b>지금 이 서버는 https 가 아닙니다 — 실제 연결은 https 가 붙은 서버에서 해 주세요.</b>' : '' ?></span></td></tr>
     <tr><th>비밀 글자열</th><td><?= sfpc_setting('sfpc_feed_key') !== '' ? '<b>정해져 있음</b>' : '<b style="color:#A32D2D">아직 없음 — 없으면 아무도 받아 갈 수 없습니다</b>' ?>
       <form method="post" style="display:inline; margin-left:10px"><?= sfpc_csrf_field() ?><button class="btn sm" name="act" value="feed_key_new" onclick="return confirm('비밀 글자열을 새로 만들까요?<?= sfpc_setting('sfpc_feed_key') !== '' ? '\n지금 쓰는 글자열은 바로 못 쓰게 됩니다.' : '' ?>')">새로 만들기</button></form></td></tr>
     <tr><th>미리 넣을 목록</th><td><a class="btn sm" href="?tab=arena&amp;export=teams">팀 목록 (JSON)</a> <a class="btn sm" href="?tab=arena&amp;export=teams_csv">팀 목록 (엑셀용 CSV)</a>
-      <span class="small muted">팀 ID · 팀명 · 학교 · 참가 구분 · 정식 여부. 제출 기록의 team_id 가 이 목록의 ID 입니다. 문제 목록은 위의 대회마다 있습니다.</span></td></tr>
+      <span class="small muted">팀 ID · 팀명 · 학교 · 참가 구분 · 정식 여부. 제출 기록의 team_id 가 이 목록의 ID 입니다. 문제 목록은 위의 회차마다 있습니다.</span></td></tr>
   </tbody></table></div>
   <form method="post" class="sfpc-form" style="max-width:720px; margin-top:12px">
     <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="feed_conf">
     <div class="field"><label for="burl">바깥 스코어보드 주소 <span class="hint" style="display:inline">있으면 "스코어보드"를 누른 사람을 그리로 보냅니다</span></label>
       <input type="url" id="burl" name="board_url" maxlength="200" placeholder="https://" style="width:100%; max-width:520px" value="<?= h(sfpc_setting('sfpc_board_url')) ?>"></div>
-    <label class="small" style="display:block; margin:4px 0"><input type="checkbox" name="practice_open" value="1"<?= sfpc_setting('sfpc_practice_open') === '1' ? ' checked' : '' ?>> <b>연습 공개</b> — 아무 때나 시작하는 모의 대회 (준비하기가 끝난 뒤에 켭니다)</label>
+    <label class="small" style="display:block; margin:4px 0"><input type="checkbox" name="practice_open" value="1"<?= sfpc_setting('sfpc_practice_open') === '1' ? ' checked' : '' ?>> <b>연습 공개</b> — 아무 때나 시작하는 연습 판 (준비하기가 끝난 뒤에 켭니다)</label>
     <label class="small" style="display:block; margin:4px 0"><input type="checkbox" name="board_open" value="1"<?= sfpc_setting('sfpc_board_open') === '1' ? ' checked' : '' ?>> 우리가 만든 스코어보드 공개 <span class="muted">(숨겨 둔 예비용 — 바깥 스코어보드를 쓰는 동안은 꺼 둡니다)</span></label>
     <label class="small" style="display:block; margin:4px 0 12px"><input type="checkbox" name="first_solve" value="1"<?= sfpc_setting('sfpc_first_solve') === '1' ? ' checked' : '' ?>> 우리 화면의 퍼솔 알림 <span class="muted">(숨겨 둔 예비용)</span></label>
     <div class="btnrow"><button class="btn primary">저장</button></div>
@@ -1209,7 +1210,7 @@ sfpc_css('../');
     <?php $evs = all("SELECT e.*, t.team_name FROM sfpc_events e LEFT JOIN sfpc_teams t ON t.id = e.team_id WHERE e.contest = ? ORDER BY e.id DESC LIMIT 8", [SFPC_CONTEST]); ?>
     <?php if ($evs): ?><br>최근 알림: <?php foreach ($evs as $e): ?><span class="sfpc-flag" style="margin:2px"><?= h(substr($e['created_at'], 11, 5)) ?> <?= $e['kind'] === 'first' ? '첫 정답 · ' . h($e['team_name'] ?? '') : h($e['text']) ?></span><?php endforeach; ?><?php endif; ?></p>
 
-  <h2 style="font-size:17px; margin:34px 0 10px">연습 <span class="small muted" style="font-weight:400">· 팀이 아무 때나 시작하는 모의 대회 · 스코어보드에 나가지 않음 · <a href="../sfpc_practice.php" target="_blank" rel="noopener">화면 보기</a></span></h2>
+  <h2 style="font-size:17px; margin:34px 0 10px">연습 <span class="small muted" style="font-weight:400">· 팀이 아무 때나 시작하는 연습 판 · 스코어보드에 나가지 않음 · <a href="../sfpc_practice.php" target="_blank" rel="noopener">화면 보기</a></span></h2>
   <p class="small muted" style="margin:0 0 10px">준비하기 네 번이 끝난 뒤에 "연습 공개"를 켜서 열어 둡니다. 준비하기에 썼던 문제를 세트로 담아 두면 됩니다.</p>
   <form method="post" class="sfpc-rowform" style="gap:10px; flex-wrap:wrap">
     <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="ready_conf">
@@ -1249,7 +1250,7 @@ sfpc_css('../');
       <div class="sfpc-way" style="flex-direction:column">
         <label><input type="radio" name="freeze" value="off"<?= $fzm ? '' : ' checked' ?>><span><b>얼리지 않음</b></span></label>
         <label><input type="radio" name="freeze" value="on"<?= $fzm ? ' checked' : '' ?>><span><b>끝나기 <input type="number" name="freeze_min" min="1" max="600" value="<?= $fzm ?: 60 ?>" style="width:74px; display:inline-block"> 분 전부터 얼림</b>
-          <small>그때부터의 제출은 "?"로만 보입니다. 대회가 끝나도 얼어 있다가 "최종 결과 공개"를 누르면 풀립니다.</small></span></label>
+          <small>그때부터의 제출은 "?"로만 보입니다. 도전하기가 끝나도 얼어 있다가 "최종 결과 공개"를 누르면 풀립니다.</small></span></label>
       </div></fieldset>
     <div class="btnrow"><button class="btn sm">저장</button></div>
   </form>
@@ -1415,9 +1416,9 @@ sfpc_css('../');
     <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="settings">
 
     <fieldset>
-      <legend>대회</legend>
+      <legend>기본 정보</legend>
       <div class="row">
-        <div class="field"><label for="st">대회 이름</label>
+        <div class="field"><label for="st">SFPC 이름</label>
           <input type="text" id="st" name="title" maxlength="40" value="<?= h(sfpc_setting('sfpc_title')) ?>"></div>
         <div class="field" style="max-width:200px"><label for="sh">개최 지역 <span class="hint" style="display:inline">이 지역 학생 팀만 오프라인 선택</span></label>
           <select id="sh" name="host_region"><?php foreach (SFPC_REGIONS as $r): ?>
@@ -1450,7 +1451,7 @@ sfpc_css('../');
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="ready_open" value="1"<?= sfpc_setting('sfpc_ready_open') === '1' ? ' checked' : '' ?>>
         준비하기 공개</label>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="contest_open" value="1"<?= sfpc_setting('sfpc_contest_open') === '1' ? ' checked' : '' ?>>
-        도전하기(본 대회) 공개</label>
+        도전하기 공개</label>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="board_open" value="1"<?= sfpc_setting('sfpc_board_open') === '1' ? ' checked' : '' ?>>
         스코어보드 공개</label>
       <p class="small muted" style="margin:0 0 16px">공개하지 않은 화면은 "준비 중" 안내만 보입니다. 운영진 계정으로는 공개 전에도 들어가 볼 수 있습니다.</p>
@@ -1486,28 +1487,31 @@ sfpc_css('../');
     </fieldset>
 
     <fieldset>
-      <legend>대회 안내</legend>
+      <legend>SFPC 안내</legend>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="about_open" value="1"<?= sfpc_about_open() ? ' checked' : '' ?>>
-        "대회 안내" 화면 공개 <span class="muted small">— 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 대회 설명(어떤 대회인가요 · 참가 구분 · 참가 방법)은 그 화면으로 옮겨 갑니다</span></label>
-      <div class="field"><label for="sa">더 알아 두기 <span class="hint" style="display:inline">대회 안내 화면의 "영상과 자료" 아래에 붙는 글 · 마크다운 · 비워 두면 그 항목이 나오지 않습니다 · <a href="../sfpc_about.php" target="_blank">지금 화면 보기</a></span></label>
+        "SFPC 안내" 화면 공개 <span class="muted small">— 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 설명(SFPC는 무엇인가요 · 참가 구분 · 참가 방법)은 그 화면으로 옮겨 갑니다</span></label>
+      <div class="field"><label for="sa">더 알아 두기 <span class="hint" style="display:inline">SFPC 안내 화면의 "영상과 자료" 아래에 붙는 글 · 마크다운 · 비워 두면 그 항목이 나오지 않습니다 · <a href="../sfpc_about.php" target="_blank">지금 화면 보기</a></span></label>
         <textarea id="sa" name="about" rows="10" style="width:100%" placeholder="예) ## 주관 · 후원&#10;&#10;- 주관: …&#10;- 후원: …&#10;&#10;## 시상&#10;&#10;…"><?= h(sfpc_setting('sfpc_about')) ?></textarea>
-        <div class="btnrow" style="margin-top:8px"><button class="btn sm" type="button" data-preview="sa" data-empty="비어 있습니다. 대회 안내 화면에 이 항목이 나오지 않습니다.">미리 보기</button>
-          <span class="small muted">일정 · 참가 구분 · 팀 구성 · 지난 대회 · 영상은 화면이 알아서 그립니다 (일정은 아래 "대회 일정" 글을 따릅니다). 여기에는 주관 · 후원, 시상 방식처럼 따로 알릴 내용만 적습니다.</span></div>
+        <div class="btnrow" style="margin-top:8px"><button class="btn sm" type="button" data-preview="sa" data-empty="비어 있습니다. SFPC 안내 화면에 이 항목이 나오지 않습니다.">미리 보기</button>
+          <span class="small muted">일정 · 참가 구분 · 팀 구성 · 지난 SFPC · 영상은 화면이 알아서 그립니다 (일정은 아래 "일정" 글을 따릅니다). 여기에는 주관 · 후원, 시상 방식처럼 따로 알릴 내용만 적습니다.</span></div>
         <div class="sfpc-preview sfpc-hide" id="pv-sa"><p class="cap">"더 알아 두기"에 이렇게 나옵니다</p><div class="md"></div></div></div>
     </fieldset>
 
     <fieldset>
       <legend>안내 문구</legend>
-      <div class="field"><label for="ss">대회 일정 <span class="hint" style="display:inline">접수 안내 화면과 준비 중 화면에 나옵니다 · 마크다운</span></label>
+      <div class="field"><label for="ss">일정 <span class="hint" style="display:inline">접수 안내 화면과 준비 중 화면에 나옵니다 · 마크다운</span></label>
         <textarea id="ss" name="schedule" rows="5" style="width:100%" placeholder="- 공부하기: 1월 ○일 ~ ○일&#10;- 준비하기: 1월 ○일 10:00&#10;- 도전하기: 1월 ○일 10:00"><?= h(sfpc_setting('sfpc_schedule')) ?></textarea>
         <div class="btnrow" style="margin-top:8px"><button class="btn sm" type="button" data-preview="ss" data-empty="공부하기 · 준비하기 · 도전하기 일정은 곧 알려 드립니다.">미리 보기</button>
           <span class="small muted">저장하기 전에 어떻게 나오는지 봅니다</span></div>
-        <div class="sfpc-preview sfpc-hide" id="pv-ss"><p class="cap">접수 안내 화면의 "대회 일정"에 이렇게 나옵니다</p><div class="md"></div></div></div>
+        <div class="sfpc-preview sfpc-hide" id="pv-ss"><p class="cap">접수 안내 화면의 "일정"에 이렇게 나옵니다</p><div class="md"></div></div></div>
       <div class="field"><label for="sp">개인정보 수집 · 이용 안내 <span class="hint" style="display:inline">비워 두면 기본 문구가 나옵니다 · 마크다운</span></label>
         <textarea id="sp" name="privacy" rows="7" style="width:100%"><?= h(sfpc_setting('sfpc_privacy')) ?></textarea>
         <div class="btnrow" style="margin-top:8px"><button class="btn sm" type="button" data-preview="sp" data-empty="">미리 보기</button>
           <span class="small muted">저장하기 전에 어떻게 나오는지 봅니다</span></div>
         <div class="sfpc-preview sfpc-hide" id="pv-sp"><p class="cap">팀 신청 양식의 동의 칸에 이렇게 나옵니다</p><div class="sfpc-consent md" style="margin:0"></div></div></div>
+      <div class="field"><label for="sg">인증 메일에 붙는 안내 <span class="hint" style="display:inline">지도교사 가입 인증 메일에서 인증번호 아래에 붙습니다 · 글자 그대로 나갑니다(마크다운 아님) · 비워 두면 붙이지 않습니다</span></label>
+        <textarea id="sg" name="mail_guide" rows="12" style="width:100%"><?= h(sfpc_setting('sfpc_mail_guide')) ?></textarea>
+        <span class="small muted">인증번호를 다시 요청할 때마다 같이 나갑니다. 공지사항을 고치면 여기도 같이 고쳐 주세요.</span></div>
     </fieldset>
 
     <button class="btn primary" type="submit" style="padding:10px 24px">저장</button>

@@ -145,7 +145,7 @@ $get = fn(string $k) => (string)(col("SELECT value FROM settings WHERE key = ?",
 $from = $get('sfpc_apply_from'); $to = $get('sfpc_apply_to');
 $now = time();
 $state = $now < sfpc_ts($from) ? 'before (시작 전)' : ($now > sfpc_ts($to) + 59 ? 'closed (마감)' : 'open (접수 중)');
-echo "대회      " . $get('sfpc_title') . "\n";
+echo "이름      " . $get('sfpc_title') . "\n";
 echo "접수 기간 " . $from . " ~ " . $to . "\n";
 echo "상태      " . $state . "\n";
 echo "접수 팀   " . (int)col("SELECT COUNT(*) FROM sfpc_teams WHERE contest = ? AND status = 'submitted'", [SFPC_CONTEST]) . "\n";

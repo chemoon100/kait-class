@@ -26,17 +26,17 @@ $final = sfpc_setting('sfpc_board_final') === '1';
 ?>
 <div class="sfpc-world sfpc-board">
   <div class="sfpc-arena-h"><span class="tag">SCOREBOARD</span><h1><?= h(sfpc_setting('sfpc_title')) ?></h1>
-    <p><?php if ($c['state'] === 'unset'): ?>대회 일시가 정해지면 열립니다.
+    <p><?php if ($c['state'] === 'unset'): ?>도전하기 일시가 정해지면 열립니다.
       <?php elseif ($c['state'] === 'before'): ?><?= h(date('n월 j일 H:i', $c['from'])) ?> 에 시작합니다.
-      <?php elseif ($c['state'] === 'open'): ?>대회 진행 중 · <?= h(date('H:i', $c['to'])) ?> 에 끝납니다 · 30초마다 새로 고칩니다
-      <?php else: ?>대회가 끝났습니다<?= $final || !$c['freeze'] ? ' · 최종 결과' : '' ?><?php endif; ?></p></div>
+      <?php elseif ($c['state'] === 'open'): ?>도전하기 진행 중 · <?= h(date('H:i', $c['to'])) ?> 에 끝납니다 · 30초마다 새로 고칩니다
+      <?php else: ?>도전하기가 끝났습니다<?= $final || !$c['freeze'] ? ' · 최종 결과' : '' ?><?php endif; ?></p></div>
   <?php if ($b['frozen']): ?><div class="sfpc-frozen">❄ 스코어보드가 얼어 있습니다 — <?= h(date('H:i', $c['freeze'])) ?> 이후의 제출은 결과가 가려져 <b>?</b> 로 보입니다. 최종 결과는 시상식에서 공개합니다.</div><?php endif; ?>
   <?php if (is_admin($u) && $c['freeze'] && !$final && $c['state'] !== 'before'): ?>
-    <div class="sfpc-world-note"><?= $live ? '운영진에게만 보이는 실제 순위입니다 (얼리지 않음). ' : '' ?><a href="sfpc_board.php<?= $live ? '' : '?live=1' ?>"><?= $live ? '참가자가 보는 화면으로' : '운영진용: 얼리지 않은 실제 순위 보기' ?></a> · 최종 결과 공개는 운영 &gt; SFPC &gt; 준비 · 대회</div>
+    <div class="sfpc-world-note"><?= $live ? '운영진에게만 보이는 실제 순위입니다 (얼리지 않음). ' : '' ?><a href="sfpc_board.php<?= $live ? '' : '?live=1' ?>"><?= $live ? '참가자가 보는 화면으로' : '운영진용: 얼리지 않은 실제 순위 보기' ?></a> · 최종 결과 공개는 운영 &gt; SFPC &gt; 준비 · 도전</div>
   <?php endif; ?>
 
   <?php if ($c['state'] === 'unset' || $c['state'] === 'before' || !$b['rows']): ?>
-    <div class="sfpc-world-empty"><?= $c['state'] === 'open' || $c['state'] === 'after' ? '참가 팀이 없습니다.' : '대회가 시작되면 순위가 나타납니다.' ?></div>
+    <div class="sfpc-world-empty"><?= $c['state'] === 'open' || $c['state'] === 'after' ? '참가 팀이 없습니다.' : '도전하기가 시작되면 순위가 나타납니다.' ?></div>
   <?php else: ?>
   <div class="sfpc-board-wrap"><table>
     <thead><tr><th class="r">순위</th><th class="tm">팀</th><th class="n">맞힌 문제</th><th class="n">벌점</th>

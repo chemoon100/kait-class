@@ -34,7 +34,7 @@ if (!$team && !is_admin($u)) { ?>
   <div class="sfpc-soon" style="margin:20px 0">
     <h1>팀 계정으로 들어와 주세요</h1>
     <?php if (!$u): ?>
-      <p>공부하기는 대회에 접수한 팀이 팀 계정으로 로그인해서 풉니다. 팀 계정은 지도 선생님께 받습니다.</p>
+      <p>공부하기는 SFPC에 접수한 팀이 팀 계정으로 로그인해서 풉니다. 팀 계정은 지도 선생님께 받습니다.</p>
       <p style="margin-top:20px"><a class="btn primary" href="login.php?next=<?= rawurlencode('sfpc_study.php') ?>">팀 계정으로 로그인</a></p>
     <?php else: ?>
       <p>지금은 지도교사 계정으로 들어와 계십니다. 공부하기는 <b>팀 계정</b>으로 로그인해야 풀 수 있고, 수료도 팀 계정으로 푼 것만 인정됩니다.</p>

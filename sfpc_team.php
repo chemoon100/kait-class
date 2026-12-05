@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $cat    = $cats[$in['category']] ?? null;
   /* 온라인 / 오프라인은 개최 지역의 학생 팀만 고른다. 나머지는 언제나 온라인이고 티셔츠도 없다. */
   $canOn  = sfpc_can_onsite($kind, $in['region']);
-  if ($canOn && !in_array($in['way'], ['on', 'off'], true)) $errs[] = '참가 방식(온라인 · 오프라인)을 고르세요.';
+  if ($canOn && !in_array($in['way'], ['on', 'off'], true)) $errs[] = '참가 방식(현장 · 온라인)을 고르세요.';
   $onsite = $canOn && $in['way'] === 'off';
   $in['onsite'] = $onsite ? 1 : 0;
 
@@ -180,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!(int)$team['onsite']) foreach ($oldMembers as &$om) $om['shirt'] = '';
       unset($om);
       $diff = sfpc_team_diff($team, $oldMembers, $in, $newMembers);
-      if ($onsite && !(int)$team['onsite'] && sfpc_shirt_closed()) $diff .= "\n(티셔츠 조사 마감 뒤에 오프라인으로 바꿈)";
+      if ($onsite && !(int)$team['onsite'] && sfpc_shirt_closed()) $diff .= "\n(티셔츠 조사 마감 뒤에 현장 참가로 바꿈)";
       if ($diff !== '') sfpc_log((int)$team['id'], $ownerId, $u, 'edit', $diff);
       sfpc_account_sync((int)$team['id']);   /* 팀 이름이 바뀌면 계정에 보이는 이름도 */
     } else {
@@ -263,15 +263,15 @@ sfpc_css();
         <label>참가 방식</label>
         <div class="sfpc-way">
           <label><input type="radio" name="way" value="off"<?= $in['way'] === 'off' ? ' checked' : '' ?>>
-            <span><b>오프라인 (대회장)</b><small>팀 전체가 대회장에 와서 참가합니다. 기념 티셔츠를 드립니다.</small></span></label>
+            <span><b>현장 참가</b><small>팀 전체가 현장에 와서 참가합니다. 기념 티셔츠를 드립니다.</small></span></label>
           <label><input type="radio" name="way" value="on"<?= $in['way'] === 'on' ? ' checked' : '' ?>>
             <span><b>온라인</b><small>팀 전체가 학교나 집에서 참가합니다.</small></span></label>
         </div>
         <span class="hint"><b><?= h($host) ?></b> 지역 학생 팀만 고릅니다. 접수 기간에는 수정에서 바꿀 수 있습니다.</span>
       </div>
       <p class="note info small sfpc-hide" id="onsiteNote" style="margin:-4px 0 16px">
-        <?php if ($shirtLate): ?><b>티셔츠 조사가 마감되었습니다.</b> 지금 오프라인으로 접수하거나 바꾸면 기념 티셔츠를 받지 못할 수 있습니다. 사이즈는 적어 주세요.
-        <?php else: ?>오프라인 참가 팀에게는 기념 티셔츠를 드립니다. 아래에서 팀원의 상의 사이즈를 함께 골라 주세요.<?php endif; ?></p>
+        <?php if ($shirtLate): ?><b>티셔츠 조사가 마감되었습니다.</b> 지금 현장 참가로 접수하거나 바꾸면 기념 티셔츠를 받지 못할 수 있습니다. 사이즈는 적어 주세요.
+        <?php else: ?>현장 참가 팀에게는 기념 티셔츠를 드립니다. 아래에서 팀원의 상의 사이즈를 함께 골라 주세요.<?php endif; ?></p>
 
       <?php if ($noSchool): ?><p class="hint" id="regionNote" style="margin:-6px 0 14px">학교는 적지 않습니다. 팀원의 지역이 서로 다르면 <b>대표 선생님(신청인)의 지역</b>을 골라 주세요.</p><?php endif; ?>
       <div class="field sfpc-school<?= $noSchool ? ' sfpc-hide' : '' ?>">
@@ -351,10 +351,10 @@ sfpc_css();
               <li>팀원: 이름, 소속 지역</li></ul>
           <?php else: ?>
           <ul><li>지도교사(신청인): 이름, 연락처, 이메일</li>
-              <li>팀원: 이름, 학년, 소속 학교, 상의 사이즈(오프라인 참가자)</li></ul>
+              <li>팀원: 이름, 학년, 소속 학교, 상의 사이즈(현장 참가자)</li></ul>
           <?php endif; ?>
-          <p><b>이용 목적</b> 참가 접수와 확인, 대회 계정 발급, 대회 운영과 안내, 결과 발표와 시상, 기념품 준비</p>
-          <p><b>보유 기간</b> 대회가 끝나고 결과 정리를 마칠 때까지 보관한 뒤 파기합니다.</p>
+          <p><b>이용 목적</b> 참가 접수와 확인, 팀 계정 발급, SFPC 운영과 안내, 결과 발표와 시상, 기념품 준비</p>
+          <p><b>보유 기간</b> SFPC가 끝나고 결과 정리를 마칠 때까지 보관한 뒤 파기합니다.</p>
           <p>동의하지 않을 수 있으나, 그 경우 참가 신청을 할 수 없습니다.</p>
         <?php endif; ?>
       </div>

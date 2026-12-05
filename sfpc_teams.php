@@ -94,7 +94,7 @@ sfpc_css();
   <?php endif; ?>
 
   <?php if (!$viewAs && sfpc_verify_due($coach)): ?>
-    <div class="note warn">이메일 인증이 아직 끝나지 않았습니다. 대회 안내를 <b><?= h($coach['email']) ?></b> 로 보내 드리니, 받을 수 있는 주소인지 확인해 주세요.
+    <div class="note warn">이메일 인증이 아직 끝나지 않았습니다. SFPC 안내를 <b><?= h($coach['email']) ?></b> 로 보내 드리니, 받을 수 있는 주소인지 확인해 주세요.
       <a class="btn sm" href="sfpc_verify.php?next=sfpc_teams.php" style="margin-left:6px">이메일 인증하기</a></div>
   <?php endif; ?>
 
@@ -146,12 +146,12 @@ sfpc_css();
       <?php endif; ?>
       <p class="meta">
         <?= h($t['region']) ?> · <?= h(SFPC_CATS[$t['category']]['label'] ?? $t['category']) ?> · <?= h($t['school_name']) ?>
-        · <?= (int)$t['onsite'] ? '오프라인(대회장) 참가' : '온라인 참가' ?>
+        · <?= (int)$t['onsite'] ? '현장 참가' : '온라인 참가' ?>
       </p>
       <?php if ($t['status'] === 'submitted' && $t['track'] === 'observer' && $t['category'] === 'middle'): ?>
         <p class="sfpc-trnote">지금은 <b>시범참가자</b>입니다. '공부하기'를 수료하면 <b>정식참가자</b>가 됩니다.</p>
       <?php elseif ($t['status'] === 'submitted' && $t['track'] === 'observer'): ?>
-        <p class="sfpc-trnote"><b>시범참가자</b>는 대회에 똑같이 참가하지만, 스코어보드에는 정식참가자만 표시됩니다.</p>
+        <p class="sfpc-trnote"><b>시범참가자</b>는 SFPC에 똑같이 참가하지만, 스코어보드에는 정식참가자만 표시됩니다.</p>
       <?php endif; ?>
       <p class="mem">
         <?php foreach ($members as $m): ?>

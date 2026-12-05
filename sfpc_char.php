@@ -31,7 +31,7 @@ sfpc_css();
 <div class="wrap narrow">
   <div class="phead"><h1>캐릭터 꾸미기</h1><span class="sub"><?= h($team['team_name']) ?><?php if ($team['avatar'] !== ''): ?> · <a href="sfpc_me.php">우리 팀으로</a><?php endif; ?></span></div>
   <?php if ($team['avatar'] === '' && !$err): ?>
-    <div class="note info"><b><?= h($team['team_name']) ?></b> 팀, 반갑습니다. 먼저 우리 팀 캐릭터를 만들어 주세요. 대회 화면과 스코어보드에 이 캐릭터로 나옵니다. 저장하면 다음으로 넘어가고, 나중에 다시 바꿀 수 있습니다.</div>
+    <div class="note info"><b><?= h($team['team_name']) ?></b> 팀, 반갑습니다. 먼저 우리 팀 캐릭터를 만들어 주세요. 도전하기 화면과 스코어보드에 이 캐릭터로 나옵니다. 저장하면 다음으로 넘어가고, 나중에 다시 바꿀 수 있습니다.</div>
   <?php endif; ?>
   <?php if ($msg): ?><div class="note ok"><?= h($msg) ?></div><?php endif; ?>
   <?php if ($err): ?><div class="note err"><?= h($err) ?></div><?php endif; ?>

@@ -33,9 +33,9 @@ sfpc_css();
     <div class="pass">
       <b>공부하기의 모든 문제를 풀었습니다.</b>
       <?php if ($formal): ?>
-        <span>이제 <em>정식참가자</em>로 <em>도전하기(본 대회)</em>에 참가할 수 있습니다.</span>
+        <span>이제 <em>정식참가자</em>로 <em>도전하기</em>에 참가할 수 있습니다.</span>
       <?php else: ?>
-        <span><em>도전하기(본 대회)</em>에 나갈 준비를 마쳤습니다. (참가 자격: <?= h(SFPC_TRACK_NAME[$team['track']] ?? '') ?>)</span>
+        <span><em>도전하기</em>에 나갈 준비를 마쳤습니다. (참가 자격: <?= h(SFPC_TRACK_NAME[$team['track']] ?? '') ?>)</span>
       <?php endif; ?>
     </div>
     <p class="links"><a class="go" href="sfpc_study.php">지도로 돌아가기</a><a href="sfpc_rank.php">연타 순위</a><a href="sfpc_me.php">우리 팀</a></p>

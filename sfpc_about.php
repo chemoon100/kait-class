@@ -29,13 +29,13 @@ $past = [['2021', '제주', 'https://sfpc.kr/2021sfpc/', '스코어보드'], ['2
          ['2023', '전북', 'https://sfpc.kr/2023sfpc/', '스코어보드'], ['2024', '충남', 'https://sfpc.kr/2024sfpc/', '스코어보드'],
          ['2025', '세종', 'https://youtu.be/N0jy7OsP4pY', '스코어보드 영상']];
 
-page_head(['title' => '대회 안내 · ' . sfpc_setting('sfpc_title'), 'root' => '', 'user' => $u, 'nav' => 'sfpc_about']);
+page_head(['title' => 'SFPC 안내 · ' . sfpc_setting('sfpc_title'), 'root' => '', 'user' => $u, 'nav' => 'sfpc_about']);
 sfpc_css();
 /* 진행 단계 설명 — 일정 칸 아래에 붙인다 */
 $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마감 전까지 고칠 수 있습니다.',
          '공부하기' => '기초 문제를 풀며 준비합니다. 중학생 팀은 수료하면 정식참가자가 됩니다.',
-         '준비하기' => '본 대회와 같은 화면에서 미리 해 보는 모의 대회입니다.',
-         '도전하기' => '본 대회입니다. 결과는 스코어보드에서 봅니다.'];
+         '준비하기' => '도전하기와 같은 환경에서 미리 경험해봅니다.',
+         '도전하기' => '결과는 스코어보드에서 봅니다.'];
 ?>
 <style>
 @font-face{font-family:'Galmuri11'; font-style:normal; font-weight:700; font-display:swap; src:url('<?= asset('fonts/Galmuri11-Bold.woff2') ?>') format('woff2')}
@@ -43,18 +43,37 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
 <div class="abx">
   <div class="abx-in">
     <?php if (!$open): ?>
-      <p class="abx-warn">아직 공개하지 않은 화면입니다. 운영진에게만 보입니다. 공개와 내용 수정은 <a href="admin/sfpc.php?tab=settings">운영 &gt; SFPC &gt; 설정</a>의 "대회 안내"에서 합니다.</p>
+      <p class="abx-warn">아직 공개하지 않은 화면입니다. 운영진에게만 보입니다. 공개와 내용 수정은 <a href="admin/sfpc.php?tab=settings">운영 &gt; SFPC &gt; 설정</a>의 "SFPC 안내"에서 합니다.</p>
     <?php endif; ?>
 
-    <header class="abx-head">
+    <?php $poster = is_file(__DIR__ . '/sfpc_poster_2026.jpg');   /* 포스터 — 머리 글 옆(좁은 화면에서는 아래)에 작게. 누르면 크게 열린다 */ ?>
+    <header class="abx-head<?= $poster ? ' abx-head-p' : '' ?>">
+     <div class="t">
       <p class="cmd">&gt; school friends programming challenge_</p>
       <h1><?= h(sfpc_setting('sfpc_title')) ?></h1>
       <p class="lead">프로그래밍에 관심 있는 학생이라면 누구나, 친구들과 팀을 이뤄 도전합니다.<br>순위 경쟁보다 함께 문제를 해결하는 경험을 나눕니다.</p>
       <dl class="abx-spec">
         <div><dt>참가 접수</dt><dd><?= h(sfpc_period_text()) ?></dd></div>
-        <div><dt>참가 방법</dt><dd><?= h($host) ?> 학생 팀은 대회장, 그 밖의 팀은 온라인</dd></div>
+        <div><dt>참가 방법</dt><dd><?= h($host) ?> 학생 팀은 현장 참가, 그 밖의 팀은 온라인 참가</dd></div>
         <div><dt>사용 언어</dt><dd>C/C++, Python</dd></div>
       </dl>
+     </div>
+     <?php if ($poster): ?>
+      <figure class="abx-poster">
+        <button type="button" id="abxPosterBtn" aria-label="포스터 크게 보기"><img src="<?= asset('sfpc_poster_2026_s.jpg') ?>" width="520" height="736" alt="<?= h(sfpc_setting('sfpc_title')) ?> 포스터 — 일시 2027년 1월 4일~15일, 장소 청주대학교 및 온라인(ZOOM), 신청 2026년 11월 30일~2027년 1월 3일 sfpc.kr"></button>
+        <figcaption><span>&gt; 누르면 크게 봅니다</span><a href="<?= asset('sfpc_poster_2026.png') ?>" download="2026-SFPC-poster.png">포스터 내려받기</a></figcaption>
+      </figure>
+      <dialog class="abx-poster-big" id="abxPosterBig" aria-label="포스터">
+        <img src="<?= asset('sfpc_poster_2026.jpg') ?>" width="1000" height="1414" alt="" loading="lazy">
+        <button type="button" id="abxPosterX" aria-label="닫기">닫기 ×</button>
+      </dialog>
+      <script>
+      (function () { var d = document.getElementById('abxPosterBig'), b = document.getElementById('abxPosterBtn'); if (!d || !b || !d.showModal) return;
+        b.addEventListener('click', function () { d.showModal(); });
+        document.getElementById('abxPosterX').addEventListener('click', function () { d.close(); });
+        d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); })();
+      </script>
+     <?php endif; ?>
     </header>
 
     <section>
@@ -68,12 +87,12 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
     </section>
 
     <section>
-      <h2><i>02</i>어떤 대회인가요</h2>
+      <h2><i>02</i>SFPC는 무엇인가요</h2>
       <ul class="abx-rule">
-        <li><b>누구나</b><span>출력문만 알아도 풀 수 있는 문제부터 시작합니다. 문턱을 낮춘 대회입니다.</span></li>
+        <li><b>누구나</b><span>출력문만 알아도 풀 수 있는 문제부터 시작합니다. 문턱을 낮췄습니다.</span></li>
         <li><b>친구와 함께</b><span>순위와 시상보다 도전과 협력. 팀을 이뤄 같이 문제를 해결합니다.</span></li>
         <li><b>AI 사용 금지</b><span>팀 간의 순위는 어느 곳에서도 볼 수 없습니다. AI를 사용할 이유가 전혀 없습니다.</span></li>
-        <li><b>선생님이 만드는 대회</b><span>전국의 정보 교사들이 직접 문제를 내고 운영합니다.</span></li>
+        <li><b>선생님이 만드는 SFPC</b><span>전국의 정보 교사들이 직접 문제를 내고 운영합니다.</span></li>
       </ul>
     </section>
 
@@ -91,7 +110,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
           <p class="cap">CLASS · 참가 구분</p>
           <div class="cls"><b class="p">정식참가자</b><span>일반고 학생<br>'공부하기'를 수료한 중학생</span></div>
           <div class="cls"><b class="o">시범참가자</b><span>그 밖의 중학생<br>특목/특성화고<br>교사 · 예비교사</span></div>
-          <p class="note">대회에 똑같이 참가하지만, 정식참가자만 스코어보드에 표시됩니다.</p>
+          <p class="note">SFPC에 똑같이 참가하지만, 정식참가자만 스코어보드에 표시됩니다.</p>
         </div>
       </div>
     </section>

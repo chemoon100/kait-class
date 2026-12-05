@@ -58,7 +58,7 @@ sfpc_preview_bar();
         <div><dt>지금</dt><dd><?php if ($state === 'open'): ?><b class="apx-st on">접수 중</b><?php elseif ($state === 'before'): ?><b class="apx-st wait">접수 예정</b><?php else: ?><b class="apx-st end">접수 마감</b><?php endif; ?></dd></div>
         <div><dt>접수 기간</dt><dd><?= h(sfpc_period_text()) ?></dd></div>
         <?php if (sfpc_region_open() && $state !== 'before'): ?><div><dt>접수 현황</dt><dd><a href="sfpc_region.php">&gt; 지역별 현황 보기</a></dd></div><?php endif; ?>
-        <div><dt>참가 방법</dt><dd><?= h($host) ?> 학생 팀은 대회장, 그 밖의 팀은 온라인</dd></div>
+        <div><dt>참가 방법</dt><dd><?= h($host) ?> 학생 팀은 현장 참가, 그 밖의 팀은 온라인 참가</dd></div>
       </dl>
     </header>
 
@@ -70,8 +70,8 @@ sfpc_preview_bar();
       <?php if ($myTeam): ?>
       <h2><i>01</i><?= h($myTeam['team_name']) ?> 팀으로 들어와 있습니다</h2>
       <div class="apx-pick">
-        <a href="sfpc_me.php"><span class="who">우리 팀</span><b>우리 팀 화면</b><span class="d">팀원과 대회 일정을 보고, 공부하기 · 준비하기 · 도전하기로 갑니다.</span><span class="go">&gt; 우리 팀으로 가기</span></a>
-        <a href="sfpc_char.php" class="alt"><span class="who">캐릭터</span><b>캐릭터 꾸미기</b><span class="d">대회 화면과 스코어보드에 나올 우리 팀 캐릭터를 만듭니다.</span><span class="go">&gt; 캐릭터 꾸미러 가기</span></a>
+        <a href="sfpc_me.php"><span class="who">우리 팀</span><b>우리 팀 화면</b><span class="d">팀원과 일정을 보고, 공부하기 · 준비하기 · 도전하기로 갑니다.</span><span class="go">&gt; 우리 팀으로 가기</span></a>
+        <a href="sfpc_char.php" class="alt"><span class="who">캐릭터</span><b>캐릭터 꾸미기</b><span class="d">도전하기 화면과 스코어보드에 나올 우리 팀 캐릭터를 만듭니다.</span><span class="go">&gt; 캐릭터 꾸미러 가기</span></a>
       </div>
       <p class="abx-sub">팀원이나 팀 이름을 바꾸려면 지도 선생님께 말씀드리세요. (팀 계정 <?= h(sfpc_account_id($myTeam)) ?>)</p>
       <?php else: ?>
@@ -125,19 +125,19 @@ sfpc_preview_bar();
         <li><span class="s">STEP 1</span><b>지도교사 가입</b><span class="d">아이디와 연락처를 등록합니다.</span></li>
         <li><span class="s">STEP 2</span><b>팀 신청</b><span class="d">지역 · 학교 · 팀명 · 팀원을 입력합니다.</span></li>
         <li><span class="s">STEP 3</span><b>확인과 수정</b><span class="d">마감 전까지 내 팀에서 고칩니다.</span></li>
-        <li><span class="s">STEP 4</span><b>대회 계정 안내</b><span class="d">마감 뒤 팀마다 계정을 드립니다.</span></li>
+        <li><span class="s">STEP 4</span><b>팀 계정 안내</b><span class="d">마감 뒤 팀마다 계정을 드립니다.</span></li>
       </ol>
     </section>
 
     <?php $aboutOn = sfpc_about_open(); /* 대회 안내 화면을 공개했으면 대회 설명은 그 화면에 있다 — 여기는 신청에 필요한 것만 */ ?>
     <?php if (!$aboutOn): ?>
     <section>
-      <h2><i>03</i>어떤 대회인가요</h2>
+      <h2><i>03</i>SFPC는 무엇인가요</h2>
       <ul class="abx-rule">
         <li><b>누구나</b><span>수업에서 배운 프로그래밍만으로 풀 수 있는 문제부터 시작합니다. 출력문만 알아도 풀 수 있는 문제가 많습니다.</span></li>
         <li><b>친구와 함께</b><span>학생 2~4명이 한 팀이 되어 같이 문제를 해결합니다.</span></li>
         <li><b>AI 사용 금지</b><span>팀 간의 순위는 어느 곳에서도 볼 수 없습니다. AI를 사용할 이유가 전혀 없습니다.</span></li>
-        <li><b>선생님이 만드는 대회</b><span>전국의 정보 교사들이 문제를 내고 운영합니다. 신청도 지도교사가 합니다.</span></li>
+        <li><b>선생님이 만드는 SFPC</b><span>전국의 정보 교사들이 문제를 내고 운영합니다. 신청도 지도교사가 합니다.</span></li>
       </ul>
     </section>
     <section>
@@ -150,7 +150,7 @@ sfpc_preview_bar();
         </div>
         <div class="abx-box">
           <p class="cap">WHERE · 참가 방법</p>
-          <div class="cls"><b class="p"><?= h($host) ?> 지역</b><span>대회장에서 참가합니다.<br>신청할 때 상의 사이즈를 함께 받습니다.</span></div>
+          <div class="cls"><b class="p"><?= h($host) ?> 지역</b><span>현장에서 참가합니다.<br>신청할 때 상의 사이즈를 함께 받습니다.</span></div>
           <div class="cls"><b class="o">그 밖의 지역</b><span>온라인으로 참가합니다.</span></div>
         </div>
       </div>
@@ -158,14 +158,14 @@ sfpc_preview_bar();
     <?php endif; ?>
 
     <section>
-      <h2><i><?= $aboutOn ? '03' : '05' ?></i>대회 일정</h2>
+      <h2><i><?= $aboutOn ? '03' : '05' ?></i>일정</h2>
       <?php if ($sched): ?>
         <ul class="abx-save apx-sched">
           <?php foreach ($sched as [$name, $when]): ?><li><span><b><?= h($name) ?></b><span class="dots"></span><span class="go"><?= h($when) ?></span></span></li><?php endforeach; ?>
         </ul>
       <?php elseif ($schedule !== ''): ?><div class="md abx-md"><?= md($schedule) ?></div>
       <?php else: ?><p class="abx-sub">공부하기 · 준비하기 · 도전하기 일정은 곧 알려 드립니다.</p><?php endif; ?>
-      <?php if ($aboutOn): ?><p class="abx-sub">SFPC 가 어떤 대회인지, 참가 구분과 팀 구성은 <a href="sfpc_about.php">대회 안내</a>에서 볼 수 있습니다.</p><?php endif; ?>
+      <?php if ($aboutOn): ?><p class="abx-sub">SFPC 가 무엇인지, 참가 구분과 팀 구성은 <a href="sfpc_about.php">SFPC 안내</a>에서 볼 수 있습니다.</p><?php endif; ?>
     </section>
 
     <footer class="abx-foot">

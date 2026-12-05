@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } elseif ($phone === '') {
     $err = '연락처를 확인해 주세요. 예: 010-1234-5678';
   } elseif ($in['email'] === '') {
-    $err = '이메일 주소를 입력하세요. 대회 안내를 이 주소로 보내 드립니다.';
+    $err = '이메일 주소를 입력하세요. SFPC 안내를 이 주소로 보내 드립니다.';
   } elseif (!filter_var($in['email'], FILTER_VALIDATE_EMAIL) || strlen($in['email']) > 100) {
     $err = '이메일 주소를 확인해 주세요.';
   } elseif (($typo = sfpc_email_typo($in['email'])) !== '') {
@@ -129,7 +129,7 @@ sfpc_css();
       <?php elseif (!$coach): ?>
         <b><?= h($u['login_id']) ?></b> 계정으로 신청합니다. 연락받을 이름과 연락처를 등록해 주세요.
       <?php else: ?>
-        대회 안내와 계정 전달에 쓰는 정보입니다.
+        SFPC 안내와 계정 전달에 쓰는 정보입니다.
       <?php endif; ?>
     </p>
 
@@ -137,8 +137,8 @@ sfpc_css();
       <div class="sfpc-consent" id="joinConsent">
         <p><b>개인정보 수집 · 이용 안내</b></p>
         <ul><li><b>수집 항목</b> 지도교사(신청인)의 이름, 연락처, 이메일<?= $needAccount ? ', 아이디' : '' ?></li>
-            <li><b>이용 목적</b> 본인 확인, 참가 접수와 확인, 대회 운영과 안내</li>
-            <li><b>보유 기간</b> 대회가 끝나고 결과 정리를 마칠 때까지 보관한 뒤 파기합니다.</li></ul>
+            <li><b>이용 목적</b> 본인 확인, 참가 접수와 확인, SFPC 운영과 안내</li>
+            <li><b>보유 기간</b> SFPC가 끝나고 결과 정리를 마칠 때까지 보관한 뒤 파기합니다.</li></ul>
         <p>동의하지 않을 수 있으나, 그 경우 참가 신청을 할 수 없습니다. 팀원의 정보는 팀을 신청할 때 따로 안내하고 동의를 받습니다.</p>
       </div>
       <label class="sfpc-agree">
@@ -175,13 +175,13 @@ sfpc_css();
       <label for="jphone">연락처</label>
       <input type="tel" id="jphone" name="phone" autocomplete="tel" inputmode="tel" placeholder="010-1234-5678"
              value="<?= h($in['phone']) ?>">
-      <span class="hint">대회 안내와 계정 전달에 씁니다</span>
+      <span class="hint">SFPC 안내와 계정 전달에 씁니다</span>
     </div>
     <div class="field">
       <label for="jemail">이메일</label>
       <input type="email" id="jemail" name="email" autocomplete="email" maxlength="100" required list="jemailList" value="<?= h($in['email']) ?>">
       <datalist id="jemailList"></datalist>
-      <span class="hint">대회 안내를 이 주소로 보냅니다. 자주 확인하는 주소를 적어 주세요</span>
+      <span class="hint">SFPC 안내를 이 주소로 보냅니다. 자주 확인하는 주소를 적어 주세요</span>
     </div>
     <div class="field">
       <label for="jemail2">이메일 확인</label>

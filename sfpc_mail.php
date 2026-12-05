@@ -180,6 +180,9 @@ function sfpc_verify_send(array $coach): string {
         . "가입 화면의 인증번호 칸에 위 여섯 자리를 입력해 주세요. " . SFPC_CODE_MIN . "분 동안 쓸 수 있습니다.\r\n"
         . "직접 요청하지 않으셨다면 이 메일은 지우셔도 됩니다.\r\n\r\n"
         . "문의: " . sfpc_setting('sfpc_contact') . "\r\n";
+  /* 인증번호 아래에 안내 글을 붙인다 (운영 > SFPC > 설정의 "인증 메일에 붙는 안내"). 인증번호가 묻히지 않게 줄로 가른다. */
+  $guide = trim((string)sfpc_setting('sfpc_mail_guide'));
+  if ($guide !== '') $body .= "\r\n" . str_repeat('-', 40) . "\r\n\r\n" . preg_replace('/\R/u', "\r\n", $guide) . "\r\n";
   $e = sfpc_mail_send($email, '[SFPC] 이메일 인증번호 ' . $code, $body, 'verify');
   if ($e === 'limit') return '오늘 보낼 수 있는 인증 메일을 모두 보냈습니다. "나중에 인증"을 누르고 내일 내 팀 화면에서 인증해 주세요. 접수는 지금 하실 수 있습니다.';
   if ($e !== '')      return '인증 메일을 보내지 못했습니다. 주소를 다시 확인하시거나 "나중에 인증"을 눌러 주세요. 접수는 지금 하실 수 있습니다.';
