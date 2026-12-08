@@ -832,3 +832,5 @@ body:has(.abx) .foot-in b{color:#fff}
 
 .abx-foot a.abx-chat{display:inline-block; margin-top:8px; color:var(--teal); text-decoration:none; border-bottom:1px dashed var(--teal)}
 .abx-foot a.abx-chat:hover{color:var(--gold); border-color:var(--gold)}
+.abx-poster figcaption a.chat{flex:1 0 100%; border-bottom:0; text-align:right}
+.abx-poster figcaption a.chat:hover{text-decoration:underline}
