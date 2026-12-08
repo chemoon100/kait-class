@@ -141,7 +141,7 @@ $site = site_name();
   .lp-main{flex-direction:column; align-items:flex-start; justify-content:center; gap:34px; padding:20px 20px 48px}
   .lp-btns{flex-direction:column; align-items:flex-start; gap:0}
   .lp-stage{display:block; width:100%; height:104px}
-  .lp-edit{margin-top:22px}
+  .lp-edit{margin-top:22px} .lp-edit + .lp-edit{margin-top:10px}
   .lp-left{flex:none; width:100%}
   .lp-title{font-size:36px}
   .lp-go span{padding:20px 34px}
@@ -185,6 +185,7 @@ $site = site_name();
         <?php if ($state !== 'before'): ?>
           <a class="lp-edit" href="sfpc_teams.php">접수 확인 · 수정</a>
         <?php endif; ?>
+        <?php if (sfpc_about_open()): ?><a class="lp-edit" href="sfpc_about.php">SFPC 안내</a><?php endif; ?>
       </div>
     </div>
 
