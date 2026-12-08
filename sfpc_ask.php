@@ -60,6 +60,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       return $id;
     });
     $_SESSION['flash'] = ['msg' => '문의를 보냈습니다. 답이 오면 위쪽 "문의" 옆에 빨간 숫자가 뜹니다.', 'err' => ''];
+    /* [SFPC] 운영 문의면 운영진에게 알림 메일. 화면은 먼저 돌려보내고 그 뒤에 보낸다 */
+    if ($kind === 'ops') {
+      $nid = (int)$id;
+      register_shutdown_function(function () use ($nid) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        try { require_once __DIR__ . '/sfpc_mail.php'; sfpc_ask_notify($nid); } catch (Throwable $e) {}
+      });
+    }
     header('Location: sfpc_ask.php?id=' . $id); exit;
   }
 
@@ -117,6 +126,7 @@ sfpc_css();
   </div>
   <?php if ($flash && $flash['msg'] !== ''): ?><div class="note ok"><?= h($flash['msg']) ?></div><?php endif; ?>
   <?php if ($flash && $flash['err'] !== ''): ?><div class="note err"><?= h($flash['err']) ?></div><?php endif; ?>
+  <?php if (!$staff && !$team) echo sfpc_chat_box('ask');   /* 지도교사에게만 */ ?>
 
 <?php if ($q): /* ── 문의 하나 ── */
   $msgs = all("SELECT * FROM sfpc_qna_msg WHERE qna_id = ? ORDER BY id", [$q['id']]); [$sl, $sc] = $state($q); ?>

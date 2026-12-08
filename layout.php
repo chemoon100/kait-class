@@ -344,6 +344,35 @@ function page_foot(string $root = '', bool $bare = false): void {
   }, 30000);
 })();
 </script>
+<?php elseif ($__a && sfpc_coach($__a) && !sfpc_my_team($__a)):
+    $__f = sfpc_qna_fresh($__a); $__onAsk = basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'sfpc_ask.php'; ?>
+<?php if ($__f && !$__onAsk): ?>
+<dialog class="sfpc-ansdlg" id="sfpcAnsDlg" aria-labelledby="sfpcAnsT">
+  <p class="k">&gt; new message_</p>
+  <h2 id="sfpcAnsT">새 답변이 도착했습니다</h2>
+  <p class="d">"<?= h($__f['title']) ?>" 글에 운영진이 답했습니다.</p>
+  <div class="b"><button type="button" class="btn sm" id="sfpcAnsX">닫기</button><a class="btn primary sm" href="<?= h($root) ?>sfpc_ask.php?id=<?= (int)$__f['id'] ?>">답변 보기 &gt;</a></div>
+</dialog>
+<?php endif; ?>
+<script>
+(function () {
+  var n = <?= (int)sfpc_qna_badge($__a) ?>, url = <?= json_encode($root . 'sfpc_alarm.php') ?>;
+  function paint(k) { document.querySelectorAll('.top a[href$="sfpc_ask.php"]').forEach(function (a) { a.classList.toggle('sfpc-blink', k > 0); if (k > 0) a.title = '새 답변 ' + k + '건'; }); }
+  paint(n);
+  var d = document.getElementById('sfpcAnsDlg'), key = 'sfpcAnsSeen', tag = <?= json_encode($__f ? $__f['id'] . '@' . $__f['updated_at'] : '') ?>, seen = '';
+  try { seen = localStorage.getItem(key) || ''; } catch (e) {}
+  if (d && tag && seen !== tag && d.showModal) {
+    try { localStorage.setItem(key, tag); } catch (e) {}
+    d.showModal();
+    document.getElementById('sfpcAnsX').onclick = function () { d.close(); };
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (a) { if (a && 'ans' in a) paint(a.ans); }).catch(function () {});
+  }, 60000);
+})();
+</script>
 <?php endif; ?>
 <footer class="foot">
   <div class="foot-in">

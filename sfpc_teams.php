@@ -65,6 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$viewAs) {
 }
 
 [$msg, $err] = flash_take();
+$applied = !empty($_SESSION['sfpc_applied']); unset($_SESSION['sfpc_applied']);
+$fresh = $viewAs ? null : sfpc_qna_fresh($u);
 $pwOnce = $_SESSION['sfpc_pw_once'] ?? null; unset($_SESSION['sfpc_pw_once']);
 $teams = sfpc_teams_of($ownerId);
 $state = sfpc_apply_state();
@@ -85,7 +87,11 @@ sfpc_css();
     <span class="sub"><?= h(sfpc_setting('sfpc_title')) ?> · 접수 <?= h(sfpc_period_text()) ?></span>
   </div>
 
+  <?php if ($fresh): ?>
+    <a class="sfpc-ansbar" href="sfpc_ask.php?id=<?= (int)$fresh['id'] ?>"><span>문의하신 글에 새 답변이 도착했습니다 <small>"<?= h($fresh['title']) ?>"</small></span><b>답변 보기 &gt;</b></a>
+  <?php endif; ?>
   <?php if ($msg): ?><div class="note ok"><?= h($msg) ?></div><?php endif; ?>
+  <?php if (!$viewAs) echo sfpc_chat_box($applied ? 'done' : 'box'); ?>
   <?php if ($err): ?><div class="note err"><?= h($err) ?></div><?php endif; ?>
   <?php if ($state === 'closed'): ?>
     <div class="note info">접수가 마감되어 내용을 고칠 수 없습니다. 바꿔야 할 것이 있으면 운영진에게 문의해 주세요.</div>

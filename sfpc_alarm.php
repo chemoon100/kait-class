@@ -12,5 +12,6 @@ require_once __DIR__ . '/sfpc_lib.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 $u = me();
-if (!$u || !is_admin($u) || !sfpc_site()) { http_response_code(403); echo '{}'; exit; }
+if (!$u || !sfpc_site()) { http_response_code(403); echo '{}'; exit; }
+if (!is_admin($u)) { echo json_encode(['ans' => sfpc_qna_badge($u)]); exit; }
 echo json_encode(['srv' => sfpc_server_trouble(), 'qna' => sfpc_qna_badge($u)], JSON_UNESCAPED_UNICODE);

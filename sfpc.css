@@ -829,3 +829,6 @@ body:has(.abx) .foot-in b{color:#fff}
 .apx-ask .acts a:hover{background:#fff; color:#140A24; border-color:#fff}
 .apx-ask .x{position:absolute; top:6px; right:8px; border:0; background:transparent; color:#8E86C4; font-size:22px; line-height:1; cursor:pointer; padding:6px}
 @media(max-width:820px){ .apx-pick .tag i{display:block; margin:0 0 2px} }
+
+.abx-foot a.abx-chat{display:inline-block; margin-top:8px; color:var(--teal); text-decoration:none; border-bottom:1px dashed var(--teal)}
+.abx-foot a.abx-chat:hover{color:var(--gold); border-color:var(--gold)}

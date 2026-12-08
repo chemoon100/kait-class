@@ -144,6 +144,34 @@ function sfpc_mail_send(string $to, string $subject, string $body, string $kind,
   return $e;
 }
 
+/* ── 새 운영 문의 알림 (12/8) — 설정의 "문의 알림 받을 메일"로 한 통씩. 실패해도 문의는 이미 저장되어 있다 ── */
+function sfpc_ask_mailto(): array {
+  $out = [];
+  foreach (preg_split('/[\s,;]+/', (string)sfpc_setting('sfpc_ask_mailto')) as $m) {
+    $m = trim($m);
+    if ($m !== '' && filter_var($m, FILTER_VALIDATE_EMAIL) && !preg_match('/[\r\n<>]/', $m)) $out[strtolower($m)] = $m;
+  }
+  return array_slice(array_values($out), 0, 10);
+}
+function sfpc_ask_notify(int $id): void {
+  $to = sfpc_ask_mailto();
+  if (!$to || !sfpc_mail_on()) return;
+  $q = one("SELECT * FROM sfpc_qna WHERE id = ?", [$id]);
+  $m = $q ? one("SELECT * FROM sfpc_qna_msg WHERE qna_id = ? ORDER BY id LIMIT 1", [$id]) : null;
+  if (!$q || !$m || $q['kind'] !== 'ops') return;
+  $base = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.\-:]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'sfpc.kr'));
+  $nl = fn(string $s) => preg_replace('/\R/u', "\r\n", $s);
+  $body = sfpc_setting('sfpc_title') . " 문의함에 새 문의가 들어왔습니다.\r\n\r\n"
+        . '제목: ' . $q['title'] . "\r\n"
+        . '보낸 사람: ' . $m['author'] . "\r\n"
+        . '시각: ' . substr((string)$q['created_at'], 0, 16) . "\r\n\r\n"
+        . str_repeat('-', 40) . "\r\n" . $nl((string)$m['body']) . "\r\n" . str_repeat('-', 40) . "\r\n\r\n"
+        . "답하기: $base/sfpc_ask.php?id=$id\r\n(운영진 계정으로 로그인해야 열립니다.)\r\n\r\n"
+        . "이 메일은 운영 > SFPC > 설정의 \"문의 알림 받을 메일\"에 적힌 주소로 나갑니다.\r\n";
+  $subj = '[SFPC] 새 문의: ' . preg_replace('/\s+/u', ' ', (string)$q['title']);
+  foreach ($to as $addr) { try { sfpc_mail_send($addr, $subj, $body, 'ask'); } catch (Throwable $e) {} }
+}
+
 /* ── 이메일 인증 ───────────────────────────────── */
 function sfpc_verified(?array $coach): bool {
   return $coach && ($coach['verified_email'] ?? '') !== '' && strcasecmp((string)$coach['verified_email'], (string)$coach['email']) === 0;

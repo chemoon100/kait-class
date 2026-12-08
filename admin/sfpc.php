@@ -543,6 +543,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('sfpc_schedule', trim((string)($_POST['schedule'] ?? '')));
     setting_set('sfpc_privacy', trim((string)($_POST['privacy'] ?? '')));
     setting_set('sfpc_mail_guide', trim(str_replace("\r\n", "\n", (string)($_POST['mail_guide'] ?? ''))));
+    if (isset($_POST['ask_mailto'])) {   /* 한 줄에 하나 · 올바른 주소만 남긴다 */
+      $ok = [];
+      foreach (preg_split('/[\s,;]+/', (string)$_POST['ask_mailto']) as $m) if ($m !== '' && filter_var($m, FILTER_VALIDATE_EMAIL) && !preg_match('/[<>]/', $m)) $ok[strtolower($m)] = $m;
+      setting_set('sfpc_ask_mailto', implode("\n", array_slice(array_values($ok), 0, 10)));
+    }
+    if (isset($_POST['chat_url'])) { $cu = trim((string)$_POST['chat_url']); setting_set('sfpc_chat_url', preg_match('#^https://[^\s<>"\']+$#', $cu) ? substr($cu, 0, 200) : ''); }
     setting_set('sfpc_contact', sfpc_clean((string)($_POST['contact'] ?? ''), 100));
     setting_set('sfpc_about', $about);
     foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
@@ -1512,6 +1518,14 @@ sfpc_css('../');
       <div class="field"><label for="sg">인증 메일에 붙는 안내 <span class="hint" style="display:inline">지도교사 가입 인증 메일에서 인증번호 아래에 붙습니다 · 글자 그대로 나갑니다(마크다운 아님) · 비워 두면 붙이지 않습니다</span></label>
         <textarea id="sg" name="mail_guide" rows="12" style="width:100%"><?= h(sfpc_setting('sfpc_mail_guide')) ?></textarea>
         <span class="small muted">인증번호를 다시 요청할 때마다 같이 나갑니다. 공지사항을 고치면 여기도 같이 고쳐 주세요.</span></div>
+    </fieldset>
+
+    <fieldset class="sfpc-fs"><legend>문의 · 채팅방</legend>
+      <div class="field"><label for="sam">문의 알림 받을 메일 <span class="hint" style="display:inline">새 <b>운영 문의</b>가 들어오면 이 주소들로 알림 메일이 갑니다 · 한 줄에 하나 · 10개까지 · 비워 두면 보내지 않습니다</span></label>
+        <textarea id="sam" name="ask_mailto" rows="4" style="width:100%; max-width:520px" placeholder="name@example.com" spellcheck="false"><?= h(sfpc_setting('sfpc_ask_mailto')) ?></textarea>
+        <span class="small muted">문제 문의는 메일로 알리지 않습니다(메뉴의 깜빡임만). 문의 한 건에 받는 사람 수만큼 메일이 나가고, 인증 메일과 하루 한도를 같이 씁니다.<?= sfpc_mail_on() ? '' : ' <b>지금은 메일 보내기가 꺼져 있어 알림도 나가지 않습니다.</b>' ?></span></div>
+      <div class="field"><label for="scu">지도교사 채팅방 주소 <span class="hint" style="display:inline">카카오톡 오픈 채팅방 · SFPC 안내, 지도교사의 "내 팀" · 문의 화면, 팀 신청 직후에 링크가 나옵니다 · 비워 두면 나오지 않습니다</span></label>
+        <input type="url" id="scu" name="chat_url" maxlength="200" placeholder="https://open.kakao.com/o/…" style="width:100%; max-width:520px" value="<?= h(sfpc_setting('sfpc_chat_url')) ?>"></div>
     </fieldset>
 
     <button class="btn primary" type="submit" style="padding:10px 24px">저장</button>

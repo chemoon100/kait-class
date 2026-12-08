@@ -151,7 +151,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
     <?php endif; ?>
 
     <footer class="abx-foot">
-      <p>주최 한국정보교사연합회(KAIT)<?php if ($contact !== ''): ?><br>문의 <a href="mailto:<?= h($contact) ?>"><?= h($contact) ?></a><?php endif; ?></p>
+      <p>주최 한국정보교사연합회(KAIT)<?php if ($contact !== ''): ?><br>문의 <a href="mailto:<?= h($contact) ?>"><?= h($contact) ?></a><?php endif; ?><?php if (sfpc_chat_url() !== ''): ?><br><a class="abx-chat" href="<?= h(sfpc_chat_url()) ?>" target="_blank" rel="noopener">&gt; 지도교사 채팅방 (카카오톡)</a><?php endif; ?></p>
       <a class="abx-go" href="sfpc.php">&gt; <?= $state === 'open' ? '참가 신청하기' : ($state === 'before' ? '접수 안내 보기' : '접수 화면 보기') ?></a>
     </footer>
   </div>

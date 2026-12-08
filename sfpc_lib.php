@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 21;
+const SFPC_SCHEMA = 22;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -83,6 +83,8 @@ const SFPC_DEFAULTS = [
   'sfpc_schedule'     => '',                     // 첫 화면에 보일 대회 일정 (마크다운)
   'sfpc_privacy'      => '',                     // 개인정보 수집·이용 안내 (마크다운). 비면 기본 문구
   'sfpc_contact'      => 'sfpcadmin@gmail.com',
+  'sfpc_ask_mailto'   => '',                     // 새 운영 문의가 오면 알림 메일을 받을 주소 (한 줄에 하나). 비면 보내지 않는다
+  'sfpc_chat_url'     => '',                     // 카카오톡 지도교사 채팅방 주소. 비면 안내가 나오지 않는다
   'sfpc_mail_guide'   => '',                     // 가입 인증 메일의 인증번호 아래에 붙는 안내 글 (글자 그대로). 비면 붙이지 않는다. 처음 값은 sfpc_mail_guide.txt
   'sfpc_region_open'  => '0',                    // '지역별 접수 현황' 화면 공개 (sfpc_region.php) — 켜면 첫 화면과 접수 화면에 링크가 생긴다
   'sfpc_about_open'   => '0',                    // '대회 안내' 화면 공개 — 켜면 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 대회 설명이 그리로 옮겨 간다
@@ -369,6 +371,9 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
   $mg2 = str_replace('2027년 1월 13일(수)과 14일(목)에 각각 오후 1시, 오후 9시에 시작하며(모두 4회, 회당 2시간), 팀마다 가능한 회에 참가하면 됩니다. 여러 회에 참가해도 됩니다.',
                      '2027년 1월 13일(수)과 14일(목), 매일 오후 1시~3시와 오후 9시~11시에 열립니다(모두 4회). 4회 중 1회 이상 참여하면 됩니다.', $mg);
   if ($mg2 !== $mg) setting_set('sfpc_mail_guide', $mg2);
+  /* 22 — 지도교사 채팅방 주소 (12/8). 한 번도 정한 적이 없을 때만 넣는다 */
+  if (SFPC_CONTEST === '2026' && !db()->query("SELECT 1 FROM settings WHERE key = 'sfpc_chat_url'")->fetchColumn())
+    setting_set('sfpc_chat_url', 'https://open.kakao.com/o/g65HIeZi');
   /* 학교 목록이 비어 있으면 함께 넣어 둔 목록으로 채운다 — 설치만 하면 학교 찾기가 바로 된다 */
   if ((int)db()->query("SELECT COUNT(*) FROM sfpc_schools")->fetchColumn() === 0 && sfpc_schools_load_bundled() > 0) {
     setting_set('sfpc_schools_at', now());
@@ -1565,6 +1570,30 @@ function sfpc_server_trouble(): string {
   }
   if ($main && !$mainAlive) return '주 채점 서버가 모두 죽었습니다';
   return $dead ? '채점 서버 ' . $dead . '대가 응답하지 않습니다' : '';
+}
+/* ── 지도교사 채팅방 · 새 답변 알림 (12/8) ─────────────────────── */
+function sfpc_chat_url(): string {
+  $u = trim((string)sfpc_setting('sfpc_chat_url'));
+  return preg_match('#^https://[^\s<>"\']+$#', $u) ? $u : '';
+}
+/* 채팅방 안내 상자. $kind: 'box'(내 팀 — 닫을 수 있다) · 'done'(신청 직후) · 'ask'(문의 화면). 주소가 없으면 빈 글자 */
+function sfpc_chat_box(string $kind): string {
+  $url = sfpc_chat_url();
+  if ($url === '') return '';
+  $a = '<a class="btn sm" href="' . h($url) . '" target="_blank" rel="noopener">' . ($kind === 'ask' ? '채팅방 열기' : '채팅방 들어가기') . ' &gt;</a>';
+  if ($kind === 'done') return '<div class="sfpc-chat done"><span><b>지도교사 채팅방</b>에 들어오시면 공지를 바로 받을 수 있습니다.</span>' . $a . '</div>';
+  if ($kind === 'ask')  return '<div class="sfpc-chat"><span>카카오톡 <b>SFPC 지도교사 채팅방</b>에서도 문의할 수 있습니다.</span>' . $a . '</div>';
+  return '<div class="sfpc-chat" id="sfpcChat" hidden><span><b>카카오톡 SFPC 지도교사 채팅방</b><small>공지와 빠른 문의는 여기서 나눕니다</small></span>' . $a
+       . '<button type="button" class="x" id="sfpcChatX">닫기</button></div>'
+       . '<script>(function(){var b=document.getElementById("sfpcChat"),k="sfpcChatHide",v=' . json_encode(substr(md5($url), 0, 8)) . ',h="";try{h=localStorage.getItem(k)||""}catch(e){}'
+       . 'if(h!==v)b.hidden=false;document.getElementById("sfpcChatX").onclick=function(){b.hidden=true;try{localStorage.setItem(k,v)}catch(e){}};})();</script>';
+}
+/* 아직 읽지 않은 답이 달린 내 문의 가운데 가장 새것 (지도교사 · 팀 계정). 없으면 null */
+function sfpc_qna_fresh(?array $u): ?array {
+  if (!$u || is_admin($u) || sfpc_qna_badge($u) < 1) return null;
+  [$w, $a] = sfpc_qna_scope($u);
+  $q = one("SELECT q.id, q.title, q.updated_at FROM sfpc_qna q WHERE q.contest = ? AND $w AND q.last_by = 'staff' AND q.updated_at > q.user_seen_at ORDER BY q.updated_at DESC LIMIT 1", array_merge([SFPC_CONTEST], $a));
+  return $q ?: null;
 }
 function sfpc_qna_dot(?array $u): string {
   $n = sfpc_qna_badge($u);

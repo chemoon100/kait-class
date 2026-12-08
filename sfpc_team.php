@@ -190,6 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         . "\n팀원: " . implode(', ', array_map('sfpc_member_text', $newMembers)));
     }
     $_SESSION['flash'] = ['msg' => '"' . $in['team_name'] . '" 팀 ' . ($team ? '내용을 고쳤습니다.' : '신청을 접수했습니다.'), 'err' => ''];
+    if (!$team) $_SESSION['sfpc_applied'] = 1;   /* 내 팀 화면에서 채팅방 안내를 한 번 보여 준다 */
     header('Location: ' . $back);
     exit;
   }

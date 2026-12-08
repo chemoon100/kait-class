@@ -37,3 +37,24 @@ a.sfpc-blink{background:#D93A39 !important; color:#fff !important; border-color:
 a.sfpc-blink .sfpc-dot{background:#fff; color:#D93A39}
 @keyframes sfpcBlink{0%{background:#D93A39; color:#fff} 50%{background:#FFE3E2; color:#A32D2D}}
 @media (prefers-reduced-motion:reduce){ a.sfpc-blink{animation:none} }
+
+/* [SFPC] 지도교사 채팅방 안내 · 새 답변 알림 (12/8) */
+.sfpc-chat{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 18px; padding:12px 16px; border:1px dashed #7F77DD; border-radius:8px; background:#F4F2FF; color:#26215C; font-size:14.5px}
+.sfpc-chat[hidden]{display:none}
+.sfpc-chat > span{flex:1 1 240px; min-width:0}
+.sfpc-chat small{display:block; font-size:13px; color:#534AB7; font-weight:400}
+.sfpc-chat .x{border:0; background:none; color:#7F77DD; font-size:13px; cursor:pointer; padding:4px 6px}
+.sfpc-chat .x:hover{text-decoration:underline}
+.sfpc-chat.done{border-style:solid; border-color:#1D9E75; background:#E1F5EE; color:#04342C}
+a.sfpc-ansbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 18px; padding:13px 16px; border:2px solid #D93A39; border-radius:8px; background:#FFF4F3; color:#791F1F; font-size:15px; font-weight:600; text-decoration:none; animation:sfpcAnsBar 1.1s steps(1) infinite}
+a.sfpc-ansbar small{font-weight:400; font-size:13.5px; margin-left:6px; color:#A32D2D}
+a.sfpc-ansbar b{white-space:nowrap; padding:5px 12px; border-radius:6px; background:#D93A39; color:#fff; font-size:13.5px}
+a.sfpc-ansbar:hover{background:#FFE3E2}
+@keyframes sfpcAnsBar{0%{border-color:#D93A39; background:#FFF4F3} 50%{border-color:#F7C1C1; background:#fff}}
+.sfpc-ansdlg{width:min(92vw, 380px); padding:22px 24px 20px; border:1px solid #7F77DD; border-radius:10px; background:#fff; color:#26215C}
+.sfpc-ansdlg::backdrop{background:rgba(20,10,36,.55)}
+.sfpc-ansdlg .k{margin:0 0 6px; font-size:12.5px; color:#1D9E75; font-weight:600}
+.sfpc-ansdlg h2{margin:0 0 8px; font-size:19px}
+.sfpc-ansdlg .d{margin:0 0 18px; font-size:14.5px; color:#534AB7; line-height:1.6; word-break:keep-all}
+.sfpc-ansdlg .b{display:flex; justify-content:flex-end; gap:8px}
+@media (prefers-reduced-motion:reduce){ a.sfpc-ansbar{animation:none} }
