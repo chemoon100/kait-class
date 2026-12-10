@@ -18,8 +18,8 @@ import re, colorsys, pathlib
 
 HERE = pathlib.Path(__file__).parent
 CSS = ['style.css', 'sfpc_purple.css', 'sfpc.css', 'cm/cm.css']
-PHP_STYLE = ['sfpc.php', 'sfpc_region.php']
-SKIP_SEL = re.compile(r'\.lp\b|\.lp-|\.abx|\.dark\b|\.topbar\.admin|\.demobar|\.sfpc-zap|\.sfpc-boss|\.wm-|\.sfpc-world|\.char-|\.rg-')
+PHP_STYLE = []   # 접수 안내(.apx) · 지역별 현황은 처음부터 어두운 화면이라 건드리지 않는다
+SKIP_SEL = re.compile(r'\.apx|\.hostmark|\.lp\b|\.lp-|\.abx|\.dark\b|\.topbar\.admin|\.demobar|\.sfpc-zap|\.sfpc-boss|\.wm-|\.sfpc-world|\.char-|\.rg-')
 NAMED = {'white': '#ffffff', 'black': '#000000'}
 COLOR = re.compile(r'#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|var\(--[\w-]+\)|\b(?:white|black)\b')
 BG = ('background', 'background-color', 'background-image')
@@ -141,7 +141,7 @@ def main():
                 return fmt(*shift(c, role))
             parts = re.split(r'(url\([^)]*\))', val)
             new = ''.join(p if p.startswith('url(') else COLOR.sub(rep, p) for p in parts)
-            if changed[0]: decls.append('%s:%s' % (prop, new))
+            if changed[0] or new != val or COLOR.search(val): decls.append('%s:%s' % (prop, new))   # 안 바뀐 색도 적는다 — 적지 않으면 더 약한 규칙의 바뀐 색이 이긴다
         if not decls: continue
         sels = []
         for one in re.split(r',(?![^(]*\))', sel):
@@ -190,6 +190,8 @@ html.sfpc-dark .md [style*="background"]{background-color:transparent !important
 html.sfpc-dark .md table, html.sfpc-dark .md th, html.sfpc-dark .md td{border-color:#4A3F8A}
 html.sfpc-dark .md th{background:#241848}
 html.sfpc-dark .md pre, html.sfpc-dark .md code, html.sfpc-dark pre{background:#0F0820; color:#E8E5F8; border-color:#3A3170}
+html.sfpc-dark table.list th, html.sfpc-dark th{color:#AFA9EC}
+html.sfpc-dark .sblock .cap{color:#AFA9EC}
 /* 기출문제 */
 html.sfpc-dark .sfpc-kc .kc-years a.on{background:#5B4EC2; border-color:#7F77DD; color:#fff}
 html.sfpc-dark .sfpc-kc .kc-stages a.on{color:#9FE1CB; border-bottom-color:#5DCAA5}
