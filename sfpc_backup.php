@@ -63,7 +63,18 @@ function sfpc_backup_run(): array {
     $tmp = SFPC_BACKUP_DIR . '/tmp-' . $stamp . '-' . bin2hex(random_bytes(3)) . '.db';
     /* VACUUM INTO: 접수가 들어오는 중에도 한 순간의 모습을 온전한 파일 하나로 떠 준다 (WAL 포함) */
     db()->exec("VACUUM INTO " . db()->quote($tmp));
+    /* [SFPC] 기출문제(문제 번호 21000~29999)의 숨은 테스트 자료는 백업에 넣지 않는다 — 수백 MB 라 메일로 보낼 수 없고,
+       원본 XML 을 다시 올리면(가져오기 · 덮어쓰기) 되살아난다. 문제 글 · 예제 · 제출 기록 · 접수 자료는 그대로 들어간다.
+       떠 놓은 사본에서만 지운다. 운영 중인 DB 는 건드리지 않는다. */
+    $cut = 0;
+    try {
+      $t = new PDO('sqlite:' . $tmp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+      $cut = (int)$t->exec("DELETE FROM testcases WHERE is_sample = 0 AND problem_id IN (SELECT id FROM problems WHERE prob_no BETWEEN 21000 AND 29999)");
+      if ($cut > 0) $t->exec("VACUUM");
+      $t = null;
+    } catch (Throwable $e) { $cut = -1; }
     [$good, $info] = sfpc_db_check($tmp);
+    if ($cut > 0) $info .= ' · 기출 테스트 자료 ' . $cut . '개는 뺌';
     if (!$good) { @unlink($tmp); throw new RuntimeException('백업한 파일이 온전하지 않습니다 — ' . $info); }
     $gz = gzencode((string)file_get_contents($tmp), 6);
     @unlink($tmp);
