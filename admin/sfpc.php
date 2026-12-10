@@ -712,6 +712,32 @@ sfpc_css('../');
                 ORDER BY l.id DESC" . ($dsel === '' ? " LIMIT 40" : ""), $mvArgs);
   $n1 = fn(string $d, string $a) => $byDay[$d][$a][0] ?? 0;
   ?>
+  <?php require_once __DIR__ . '/../sfpc_trend.inc.php'; $trend = sfpc_trend_svg(); if ($trend !== ''): ?>
+  <div class="sec" id="trend">
+    <h2>접수 추이</h2>
+    <p class="desc">접수 첫날부터 오늘까지, 그날까지 접수된 팀 수와 참가 인원(팀원 수)입니다. 취소한 팀은 빼고, 인원은 지금 팀원 수로 셉니다. <b>운영진에게만 보입니다.</b>
+      <button type="button" class="btn sm" id="sfpcTrendDl" style="margin-left:6px">그림으로 내려받기</button></p>
+    <div class="scrollx sfpc-trend" style="border:1px solid var(--line, #e4e2ee); border-radius:10px; background:#fff"><?= $trend ?></div>
+  </div>
+  <script>
+  (function () {
+    var b = document.getElementById('sfpcTrendDl'), s = document.getElementById('sfpcTrend');
+    if (!b || !s) return;
+    b.addEventListener('click', function () {
+      var w = s.viewBox.baseVal.width, h = s.viewBox.baseVal.height, k = 2;
+      var src = new XMLSerializer().serializeToString(s), img = new Image();
+      var name = 'SFPC-접수추이-' + new Date().toLocaleDateString('sv') + '.png';
+      img.onload = function () {
+        var c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (bl) { var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }, 'image/png');
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+    });
+  })();
+  </script>
+  <?php endif; ?>
+
   <div class="sec" id="daily">
     <h2>날짜별 접수</h2>
     <p class="desc">오늘 새로 들어온 팀 <b><?= $n1($today, 'create') ?></b> · 수정 <b><?= $n1($today, 'edit') + $n1($today, 'admin') ?></b>건 · 취소 <b><?= $n1($today, 'cancel') ?></b>
