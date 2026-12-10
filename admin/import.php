@@ -17,8 +17,8 @@ if (DEMO_MODE && ($_POST['do'] ?? '') === 'import') {
     $err = ($upErr === UPLOAD_ERR_INI_SIZE || $upErr === UPLOAD_ERR_FORM_SIZE)
          ? '파일이 서버가 받을 수 있는 크기를 넘었습니다.'
          : '파일을 받지 못했습니다.';
-  } elseif ($_FILES['file']['size'] > 40 * 1024 * 1024) {
-    $err = '40MB까지 올릴 수 있습니다.';
+  } elseif ($_FILES['file']['size'] > 80 * 1024 * 1024) {
+    $err = '80MB까지 올릴 수 있습니다.';
   } elseif (!function_exists('simplexml_load_string')) {
     $err = 'php-xml 확장이 없습니다. apt install php8.4-xml 후 재시작하세요.';
   } else {

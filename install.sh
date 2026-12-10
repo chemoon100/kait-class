@@ -486,6 +486,17 @@ step_web_pkg() {
 ; SFPC — 로그인 유지 시간 (초)
 session.gc_maxlifetime = 43200
 INI
+  # [SFPC] 큰 문제 파일 올리기 — /root/sfpc-bigupload 파일이 있는 서버에서만 올리기 한도를 키운다 (기출의 큰 테스트 자료용).
+  #        파일을 지우고 다시 설치하면 원래대로 돌아간다. 없으면 PHP 기본값(파일 2MB) 그대로다.
+  if [ -f /root/sfpc-bigupload ]; then
+    cat >> "/etc/php/${PHP_VER}/mods-available/sfpc.ini" <<'INI'
+; SFPC — 큰 문제 파일 올리기 (/root/sfpc-bigupload 가 있을 때만)
+upload_max_filesize = 80M
+post_max_size = 90M
+memory_limit = 768M
+max_execution_time = 300
+INI
+  fi
   phpenmod -v "${PHP_VER}" sfpc
   systemctl reload "php${PHP_VER}-fpm"
   php -v
@@ -614,7 +625,7 @@ nginx_body() {
     root $WEB_ROOT;
     index index.php index.html;
 
-    client_max_body_size 20M;
+    client_max_body_size $([ -f /root/sfpc-bigupload ] && echo 90M || echo 20M);
 
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
