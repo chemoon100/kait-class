@@ -101,6 +101,16 @@ if (!isset($opt['run']) && !isset($opt['bad'])) { say('usage: --setup | --run --
 
 /* ── 넣을 코드 ── */
 /* $failN 을 주면 "입력이 그 값인 케이스에서만" 틀린다 — 처음부터 틀리는 풀이가 아니라 중간 어딘가에서 틀리는 풀이 */
+/* C 풀이를 낼 언어 — 사이트에서 C 를 끄고 C/C++(cpp, g++) 하나로 받는 경우(11/29 부터)에는 cpp 로 낸다.
+   끈 언어로 내면 채점 일꾼이 "지원하지 않는 언어"로 채점 오류(IE)를 낸다 (12/10 시험에서 C 제출이 모두 IE 였다). */
+function lt_lang(string $l): string {
+  static $c = null;
+  if ($c === null) {
+    $on = fn(string $k) => (int)(one("SELECT active FROM languages WHERE lang_key = ?", [$k])['active'] ?? 0) === 1;
+    $c = (!$on('c') && $on('cpp')) ? 'cpp' : 'c';
+  }
+  return $l === 'c' ? $c : $l;
+}
 function lt_source(string $kind, string $lang, int $nonce, string $type = 'sum', ?int $failN = null): string {
   /* 정답의 본문 (문제 종류마다 다르다). 오답은 같은 계산을 하고 틀린 값을 낸다. */
   if ($lang === 'c') {
@@ -156,11 +166,11 @@ if (isset($opt['bad'])) {
   $pBad = (int)col("SELECT id FROM problems WHERE prob_no = 990001"); $pCan = (int)col("SELECT id FROM problems WHERE prob_no = 990004");
   if (!$uids || !$pBad || !$pCan) { say('run --setup first'); exit(1); }
   $ins = db()->prepare("INSERT INTO submissions(user_id,problem_id,set_id,lang,source_code,source_hash,state,created_at,queued_at) VALUES(?,?,NULL,?,?,?, 'pending', ?,?)");
-  $put = function (int $pid, string $lang, string $src) use ($ins, $uids) { static $k = 0; $ins->execute([$uids[$k++ % count($uids)], $pid, $lang, $src, source_hash($src), now(), now()]); return (int)db()->lastInsertId(); };
+  $put = function (int $pid, string $lang, string $src) use ($ins, $uids) { static $k = 0; $ins->execute([$uids[$k++ % count($uids)], $pid, lt_lang($lang), $src, source_hash($src), now(), now()]); return (int)db()->lastInsertId(); };
   $wait = function (array $ids, int $sec) { $t = time(); do { $left = (int)col("SELECT COUNT(*) FROM submissions WHERE id IN (" . implode(',', $ids) . ") AND state NOT IN ('done','error')"); if (!$left) return true; sleep(2); } while (time() - $t < $sec); return false; };
   $canary = function (string $tag, int $n) use ($put, $pCan) { $ids = []; for ($i = 0; $i < $n; $i++) { $ids[] = $put($pCan, 'c', lt_source('AC', 'c', mt_rand(), 'heavy') . "/* canary:$tag */\n"); $ids[] = $put($pCan, 'py', lt_source('AC', 'py', mt_rand(), 'heavy') . "# canary:$tag\n"); } return $ids; };
   $cstat = function (array $ids) { $rows = all("SELECT lang, verdict, max_time FROM submissions WHERE id IN (" . implode(',', $ids) . ")"); $o = [];
-    foreach (['c', 'py'] as $l) { $t = array_map(fn($r) => (float)$r['max_time'], array_filter($rows, fn($r) => $r['lang'] === $l)); $o[$l] = $t ? ['n' => count($t), 'avg' => round(array_sum($t) / count($t), 3), 'max' => round(max($t), 3)] : null; }
+    foreach (['c', 'py'] as $l) { $t = array_map(fn($r) => (float)$r['max_time'], array_filter($rows, fn($r) => $r['lang'] === lt_lang($l))); $o[$l] = $t ? ['n' => count($t), 'avg' => round(array_sum($t) / count($t), 3), 'max' => round(max($t), 3)] : null; }
     $o['not_ac'] = count(array_filter($rows, fn($r) => $r['verdict'] !== 'AC')); return $o; };
   $t0 = time(); $prog = fn(string $ph) => @file_put_contents($dir . '/progress.json', json_encode(['label' => 'bad', 'phase' => $ph, 'at' => time(), 't' => time() - $t0]), LOCK_EX);
   say('bad: canary before'); $prog('before');
@@ -235,7 +245,7 @@ while ($sent < $total) {
     $failN = null;
     if ($mixName === 'real' && in_array($kind, ['WA', 'TLE', 'RE'], true) && mt_rand(0, 1)) $failN = $inputs[$pid][mt_rand(0, count($inputs[$pid]) - 1)];
     $src = lt_source($kind, $lang, $startId * 100000 + $sent, $ptype[$pid], $failN);
-    $ins->execute([$uids[$sent % count($uids)], $pid, $lang, $src, source_hash($src), now(), now()]);
+    $ins->execute([$uids[$sent % count($uids)], $pid, lt_lang($lang), $src, source_hash($src), now(), now()]);
     $sent++;
   }
   if (time() - $lastTick >= 5) { $lastTick = time(); $status('send'); }
@@ -259,7 +269,7 @@ foreach ($rows as $r) {
   if (!in_array($r['state'], ['done', 'error'], true)) { $left++; continue; }
   $v = (string)($r['verdict'] ?? '?'); $ver[$v] = ($ver[$v] ?? 0) + 1;
   preg_match('/expect:([A-Z]+)/', (string)$r['source_code'], $m); $exp = $m[1] ?? '?';
-  $okSet = ['AC' => ['AC'], 'WA' => ['WA'], 'TLE' => ['TLE'], 'RE' => ['RE', 'MLE'], 'CE' => $r['lang'] === 'c' ? ['CE'] : ['RE', 'CE']][$exp] ?? [];
+  $okSet = ['AC' => ['AC'], 'WA' => ['WA'], 'TLE' => ['TLE'], 'RE' => ['RE', 'MLE'], 'CE' => $r['lang'] === lt_lang('c') ? ['CE'] : ['RE', 'CE']][$exp] ?? [];
   if (!in_array($v, $okSet, true)) { $k = "$exp->$v"; $mismatch[$k] = ($mismatch[$k] ?? 0) + 1; }
   $c = strtotime((string)$r['created_at']); $j = strtotime((string)$r['judged_at']);
   if ($c && $j) { $wait[] = $j - $c; $perMin[(int)floor(($j - (int)$t0) / 60)] = ($perMin[(int)floor(($j - (int)$t0) / 60)] ?? 0) + 1; }
