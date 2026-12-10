@@ -87,6 +87,9 @@ const SFPC_DEFAULTS = [
   'sfpc_chat_url'     => '',                     // 카카오톡 지도교사 채팅방 주소. 비면 안내가 나오지 않는다
   'sfpc_mail_guide'   => '',                     // 가입 인증 메일의 인증번호 아래에 붙는 안내 글 (글자 그대로). 비면 붙이지 않는다. 처음 값은 sfpc_mail_guide.txt
   'sfpc_region_open'  => '0',                    // '지역별 접수 현황' 화면 공개 (sfpc_region.php) — 켜면 첫 화면과 접수 화면에 링크가 생긴다
+  'sfpc_kichul_open'  => '0',                    // [기출문제] 공개 — 켜면 위쪽 메뉴와 첫 화면 단계 칸에 '기출문제'가 생긴다 (12/10)
+  'sfpc_kichul_set'   => '0',                    // [기출문제] 기출을 담아 두는 수업 묶음 번호 (자동으로 만든다)
+  'sfpc_dark'         => '0',                    // 어두운 테마 — 첫 화면 · SFPC 안내와 같은 색을 다른 화면에도 (운영 화면 제외, 12/10)
   'sfpc_about_open'   => '0',                    // '대회 안내' 화면 공개 — 켜면 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 대회 설명이 그리로 옮겨 간다
   'sfpc_about'        => '',                     // 대회 안내 본문 (마크다운). 비면 sfpc_about_default() 의 기본 글
   'sfpc_site'         => '1',                    // 이 사이트 전체가 SFPC 사이트다 — 위쪽 메뉴를 접수 · 공부하기 · 준비하기 · 도전하기 · 스코어보드로 바꾸고,
@@ -913,6 +916,49 @@ function sfpc_about_default(): string {
   if ($contact !== '') $md .= "- **문의**: <{$contact}>\n";
   return $md;
 }
+/* ── 기출문제 (12/10) ─────────────────────────────
+   지난 SFPC 문제를 접수 기간부터 풀어 볼 수 있게 한다. 문제 번호가 곧 분류다: 앞 두 자리 = 연도, 셋째 자리 = 단계
+   (25301 = 2025년 도전하기 1번). 문제는 잠긴 채(문제 모음에 안 보임) 두고 "SFPC 기출문제" 수업 묶음 하나에 담는다 —
+   열람 · 제출 · 채점은 KAIT-CLASS 의 수업 기능을 그대로 쓴다. 여기서 푼 기록은 공부하기 수료 · 순위와 무관하다. */
+const SFPC_KICHUL_FROM = 21000;
+const SFPC_KICHUL_TO   = 29999;
+const SFPC_KICHUL_REGION = [21 => '제주', 22 => '경북', 23 => '전북', 24 => '충남', 25 => '세종'];
+const SFPC_KICHUL_STAGE  = [1 => '공부하기', 2 => '준비하기', 3 => '도전하기'];
+function sfpc_kichul_open(): bool { return sfpc_setting('sfpc_kichul_open') === '1'; }
+/* 기출 묶음 번호. $sync 면 묶음을 만들고(없을 때) 번호 범위의 문제를 모두 담는다 — 문제를 더 올렸을 때도 따라온다. */
+function sfpc_kichul_set(bool $sync = false): int {
+  $id = (int)sfpc_setting('sfpc_kichul_set');
+  if ($id && !one("SELECT 1 x FROM sets WHERE id = ?", [$id])) $id = 0;
+  if (!$sync) return $id;
+  if (!$id) {
+    db()->prepare("INSERT INTO sets(set_type, title, start_at, end_at, active, langs, show_diff, visibility, no_paste, created_at)
+                   VALUES('lesson', ?, NULL, NULL, 1, ?, 1, 'all', 0, ?)")
+        ->execute(['SFPC 기출문제', implode(',', array_keys(langs())), now()]);
+    $id = (int)db()->lastInsertId();
+    setting_set('sfpc_kichul_set', (string)$id);
+  }
+  $have = (int)col("SELECT COUNT(*) FROM set_problems WHERE set_id = ?", [$id]);
+  $want = (int)col("SELECT COUNT(*) FROM problems WHERE prob_no BETWEEN ? AND ?", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]);
+  if ($have !== $want) tx(function (PDO $d) use ($id) {
+    $d->prepare("DELETE FROM set_problems WHERE set_id = ? AND problem_id NOT IN (SELECT id FROM problems WHERE prob_no BETWEEN ? AND ?)")
+      ->execute([$id, SFPC_KICHUL_FROM, SFPC_KICHUL_TO]);
+    $d->prepare("INSERT OR IGNORE INTO set_problems(set_id, problem_id, required_ac, sort)
+                 SELECT ?, id, 1, prob_no FROM problems WHERE prob_no BETWEEN ? AND ?")
+      ->execute([$id, SFPC_KICHUL_FROM, SFPC_KICHUL_TO]);
+  });
+  return $id;
+}
+/* 연도 · 단계별 문제 수: [25 => [1 => 40, 2 => 11, 3 => 11], …] (최근 연도부터) */
+function sfpc_kichul_groups(): array {
+  $out = [];
+  foreach (all("SELECT prob_no / 1000 yy, (prob_no / 100) % 10 st, COUNT(*) n FROM problems
+                WHERE prob_no BETWEEN ? AND ? GROUP BY 1, 2 ORDER BY 1 DESC, 2", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]) as $r) {
+    if (isset(SFPC_KICHUL_STAGE[(int)$r['st']])) $out[(int)$r['yy']][(int)$r['st']] = (int)$r['n'];
+  }
+  return $out;
+}
+function sfpc_kichul_year_name(int $yy): string { return (2000 + $yy) . (isset(SFPC_KICHUL_REGION[$yy]) ? ' ' . SFPC_KICHUL_REGION[$yy] : ''); }
+function sfpc_dark(): bool { return sfpc_site() && sfpc_setting('sfpc_dark') === '1'; }
 function sfpc_about_open(): bool { return sfpc_setting('sfpc_about_open') === '1'; }
 function sfpc_region_open(): bool { return sfpc_setting('sfpc_region_open') === '1'; }
 
@@ -939,6 +985,13 @@ function sfpc_site_gate(?array $u, string $nav, string $root = ''): string {
     }
     return $stage;
   }
+  /* [기출문제] 기출 묶음의 문제 — 공개했을 때 로그인한 누구나 (운영진은 언제나) */
+  $kset = (int)sfpc_setting('sfpc_kichul_set');
+  if ($kset > 0 && (int)($_GET['set'] ?? 0) === $kset && $page === 'problem.php') {
+    if (!is_admin($u) && !sfpc_kichul_open()) { header('Location: ' . $root . 'sfpc_kichul.php'); exit; }
+    return 'sfpc_kichul';
+  }
+  if ($kset > 0 && $page === 'set.php' && (int)($_GET['id'] ?? 0) === $kset && !is_admin($u)) { header('Location: ' . $root . 'sfpc_kichul.php'); exit; }
   if (is_admin($u)) return $nav;
   if ($inStudy) {
     if (sfpc_setting('sfpc_study_open') !== '1') { header('Location: ' . $root . 'sfpc_study.php'); exit; }
@@ -1657,7 +1710,13 @@ const SFPC_STAGES = [
   'board'   => ['스코어보드', 'sfpc_board.php',   'RESULT',  '순위 공개'],
 ];
 function sfpc_stage_tiles(string $root = '', string $cls = ''): void {
-  echo '<nav class="sfpc-stages ' . h($cls) . '" aria-label="SFPC 단계">';
+  $kc = sfpc_kichul_open() ? (int)col("SELECT COUNT(*) FROM problems WHERE prob_no BETWEEN ? AND ?", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]) : 0;
+  echo '<nav class="sfpc-stages ' . h($cls) . ($kc ? ' five' : '') . '" aria-label="SFPC 단계">';
+  if ($kc) {   /* [기출문제] 공개했으면 맨 앞에 한 칸 — 접수 기간에 "지금 해 볼 수 있는 것" */
+    $ys = array_keys(sfpc_kichul_groups());
+    echo '<a class="st live" href="' . h($root) . 'sfpc_kichul.php"><span class="tag">ARCHIVE</span><b>기출문제</b>'
+       . '<span class="d">' . ($ys ? h((2000 + min($ys)) . '~' . (2000 + max($ys)) . ' · ') : '') . number_format($kc) . '문제</span><i class="zap" aria-hidden="true"></i></a>';
+  }
   foreach (SFPC_STAGES as $k => [$name, $href, $tag, $desc]) {
     $on = sfpc_setting('sfpc_' . $k . '_open') === '1' || ($k === 'board' && sfpc_setting('sfpc_board_url') !== '');
     echo '<a class="st' . ($on ? ' live' : ' soon') . '" href="' . h($root . $href) . '">'

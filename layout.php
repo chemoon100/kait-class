@@ -189,6 +189,10 @@ function page_head(array $o): void {
 <link rel="stylesheet" href="<?= asset('style.css', $root) ?>">
 <?php if (sfpc_site()): /* [SFPC] 사이트 색을 보라로 — 파랑 램프(--b25 ~ --b900)를 보라 램프로 바꿔 끼운다. 첫 화면 · 대회 안내의 보라와 같은 계열 (11/29) */ ?>
 <link rel="stylesheet" href="<?= asset('sfpc_purple.css', $root) ?>">
+<?php if (sfpc_dark() && !$inAdminDir): /* [SFPC] 어두운 테마 — 첫 화면 · SFPC 안내와 같은 색. 운영 화면(admin/)은 밝은 채로 둔다 (12/10) */ ?>
+<link rel="stylesheet" href="<?= asset('sfpc_dark.css', $root) ?>">
+<script>document.documentElement.classList.add('sfpc-dark');</script>
+<?php endif; ?>
 <?php endif; ?>
 <script>window.API = <?= json_encode($root . 'api.php') ?>;</script>
 </head>
@@ -215,6 +219,9 @@ function page_head(array $o): void {
         <?php endif; ?>
         <?php foreach (SFPC_NAV as $k => [$label, $href]): ?>
           <a class="<?= $nav === $k ? 'on' : '' ?>" href="<?= h($root . $href) ?>"><?= h($label) ?></a>
+          <?php if ($k === 'sfpc' && (sfpc_kichul_open() || ($isAdmin && sfpc_kichul_set() > 0))): /* [기출문제] 접수 다음 자리 — 공개 전에는 운영진에게만 */ ?>
+            <a class="<?= $nav === 'sfpc_kichul' ? 'on' : '' ?>" href="<?= h($root) ?>sfpc_kichul.php">기출문제</a>
+          <?php endif; ?>
         <?php endforeach; ?>
         <?php if (($u['source'] ?? '') === SFPC_ACCOUNT_SOURCE): ?>
           <a class="<?= $nav === 'sfpc_me' ? 'on' : '' ?>" href="<?= h($root) ?>sfpc_me.php">우리 팀</a>

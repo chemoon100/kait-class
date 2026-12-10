@@ -834,3 +834,28 @@ body:has(.abx) .foot-in b{color:#fff}
 .abx-foot a.abx-chat:hover{color:var(--gold); border-color:var(--gold)}
 .abx-poster figcaption a.chat{flex:1 0 100%; border-bottom:0; text-align:right}
 .abx-poster figcaption a.chat:hover{text-decoration:underline}
+
+/* ── 기출문제 (sfpc_kichul.php, 12/10) ── */
+.sfpc-kc .kc-lead{margin:0 0 18px; color:var(--ink-2)}
+.sfpc-kc .kc-years{display:flex; flex-wrap:wrap; gap:10px; margin:0 0 14px}
+.sfpc-kc .kc-years a{padding:10px 18px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--b800); font-weight:600; text-decoration:none}
+.sfpc-kc .kc-years a span, .sfpc-kc .kc-stages a span{font-weight:500; color:var(--ink-3); margin-left:2px}
+.sfpc-kc .kc-years a:hover{border-color:var(--b400)}
+.sfpc-kc .kc-years a.on{background:var(--b600); border-color:var(--b600); color:#fff}
+.sfpc-kc .kc-years a.on span{color:#fff; opacity:.85}
+.sfpc-kc .kc-stages{display:flex; flex-wrap:wrap; align-items:center; gap:26px; margin:0 0 16px; border-bottom:1px solid var(--line)}
+.sfpc-kc .kc-stages a{padding:10px 4px; border-bottom:3px solid transparent; color:var(--ink-2); font-weight:600; text-decoration:none}
+.sfpc-kc .kc-stages a.on{color:var(--b800); border-bottom-color:var(--b600); font-weight:700}
+.sfpc-kc .kc-done{margin-left:auto; font-size:13px; color:var(--ink-2)}
+.sfpc-kc .kc-list .kc-no{font-variant-numeric:tabular-nums; font-weight:600; color:var(--b600); white-space:nowrap}
+.sfpc-kc .kc-list .kc-lim{color:var(--ink-2); white-space:nowrap}
+.sfpc-kc .kc-list td a{font-weight:600}
+.sfpc-kc .kc-none{color:var(--ink-3)}
+.sfpc-kc .kc-foot{margin:14px 0 0; font-size:13px; color:var(--ink-2)}
+/* 단계 칸이 다섯 개일 때 (기출문제 공개) */
+.sfpc-stages.five{grid-template-columns:repeat(5, minmax(0, 1fr))}
+.sfpc-stages.five .st{padding:18px 18px}
+.sfpc-stages.five .st b{font-size:26px}
+.sfpc-stages.five.light .st b{font-size:21px}
+@media (max-width:1100px){ .sfpc-stages.five .st b{font-size:21px} }
+@media (max-width:860px){ .sfpc-stages.five{grid-template-columns:1fr 1fr} .sfpc-stages.five .st:first-child{grid-column:1 / -1} .sfpc-stages.five .st b{font-size:22px} }
