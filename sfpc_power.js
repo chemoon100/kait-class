@@ -182,8 +182,8 @@
     } else if (fx === 'star') {
       n = kind === 1 ? 9 : kind === 2 ? 1 : 3;
       var floor = frame.getBoundingClientRect().bottom - 4;
-      for (i = 0; i < n; i++) push({ t: 'star', x: x, y: y, vx: rnd(-150, 150) * (kind === 1 ? 1.5 : 1), vy: rnd(-330, -150), life: 0, ttl: rnd(1.1, 1.7), s: rnd(5, 9), rot: rnd(0, 6.28), vr: rnd(-8, 8), floor: floor, b: 0,
-                                         col: light ? '#E0A100' : '#FFD84D', edge: light ? '#7A5200' : '' });
+      for (i = 0; i < n; i++) push({ t: 'star', x: x, y: y, vx: rnd(-150, 150) * (kind === 1 ? 1.5 : 1), vy: rnd(-330, -150), life: 0, ttl: rnd(1.1, 1.7), s: rnd(3, 5.5), rot: rnd(0, 6.28), vr: rnd(-8, 8), floor: floor, b: 0,
+                                         col: light ? 'rgba(224,161,0,.30)' : 'rgba(255,216,77,.26)', edge: light ? '#A87400' : '#FFE45C' });
     } else if (fx === 'bolt') {
       n = kind === 1 ? 5 : kind === 2 ? 1 : 2;
       for (i = 0; i < n; i++) {
@@ -211,9 +211,13 @@
     if (calm || shakeLv <= 0) return;
     shakeAmp = Math.max(shakeAmp, shakeLv * (kind === 1 ? 1.5 : kind === 2 ? 0.6 : 0.8)); shakeT = 0.12;
   }
-  function starPath(x, y, r, rot) {
+  /* 별 — jit 만큼 꼭짓점을 매번 조금씩 흔들어 그리면 테두리가 찌릿찌릿 떤다 */
+  function starPath(x, y, r, rot, jit) {
     c.beginPath();
-    for (var i = 0; i < 10; i++) { var rr = i % 2 ? r * 0.45 : r, a = rot + i * Math.PI / 5; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    for (var i = 0; i < 10; i++) {
+      var rr = i % 2 ? r * 0.45 : r, a = rot + i * Math.PI / 5;
+      c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr + (jit ? rnd(-jit, jit) : 0), y + Math.sin(a) * rr + (jit ? rnd(-jit, jit) : 0));
+    }
     c.closePath();
   }
 
@@ -234,8 +238,12 @@
       } else if (p.t === 'star') {
         p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
         if (p.y > p.floor && p.vy > 0 && p.b < 3) { p.y = p.floor; p.vy *= -0.55; p.vx *= 0.8; p.b++; }
-        c.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1; c.fillStyle = p.col; starPath(p.x, p.y, p.s, p.rot); c.fill();
-        if (p.edge) { c.strokeStyle = p.edge; c.lineWidth = 1; c.stroke(); }
+        var fade = k > 0.75 ? (1 - k) * 4 : 1;
+        c.globalAlpha = fade; c.fillStyle = p.col; starPath(p.x, p.y, p.s, p.rot, 0); c.fill();          /* 속은 반투명 */
+        c.globalAlpha = fade * rnd(0.65, 1);                                                             /* 테두리는 깜빡이며 떤다 */
+        c.shadowColor = p.edge; c.shadowBlur = 6; c.strokeStyle = p.edge; c.lineWidth = 1.2; c.lineJoin = 'round';
+        starPath(p.x, p.y, p.s + 0.6, p.rot, 0.9); c.stroke();
+        c.shadowBlur = 0;
       } else if (p.t === 'bolt') {
         c.globalAlpha = 1 - k; c.lineJoin = 'round';
         c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); p.pts.forEach(function (q, j) { c[j ? 'lineTo' : 'moveTo'](q[0], q[1]); }); c.stroke();
