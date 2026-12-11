@@ -1525,7 +1525,7 @@ sfpc_css('../');
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="dark" value="1"<?= sfpc_setting('sfpc_dark') === '1' ? ' checked' : '' ?>>
         <span><b>어두운 테마</b> — 접수 · 내 팀 · 문제 풀이 등 모든 화면을 첫 화면과 같은 색으로 보여 줍니다. 운영 화면은 밝은 채로 둡니다. 끄면 예전의 밝은 화면으로 돌아갑니다.</span></label>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="power" value="1"<?= sfpc_setting('sfpc_power') === '1' ? ' checked' : '' ?>>
-        <span><b>파워 모드 허용</b> — 코딩 창 위에 "파워 모드" 단추가 생깁니다. 학생이 켜면 글자를 칠 때 불꽃이 튀고 코딩 창이 살짝 흔들립니다 (학생마다 처음에는 꺼져 있음). 끄면 단추가 사라지고 아무도 쓸 수 없습니다.</span></label>
+        <span><b>코딩 창 꾸미기 허용</b> — 코딩 창 위에 "꾸미기" 단추가 생깁니다. 학생이 코딩 창 테마(SFPC · 밤 · 종이 · 칠판 · 고대비)를 고르고, 파워 모드(칠 때 효과 · 흔들림, 학생마다 처음에는 꺼져 있음)를 켤 수 있습니다. 끄면 단추가 사라지고 모두 기본 화면으로 봅니다.</span></label>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="about_open" value="1"<?= sfpc_about_open() ? ' checked' : '' ?>>
         "SFPC 안내" 화면 공개 <span class="muted small">— 위쪽 메뉴 맨 앞에 생기고, 접수 화면의 설명(SFPC는 무엇인가요 · 참가 구분 · 참가 방법)은 그 화면으로 옮겨 갑니다</span></label>
       <div class="field"><label for="sa">더 알아 두기 <span class="hint" style="display:inline">SFPC 안내 화면의 "영상과 자료" 아래에 붙는 글 · 마크다운 · 비워 두면 그 항목이 나오지 않습니다 · <a href="../sfpc_about.php" target="_blank">지금 화면 보기</a></span></label>

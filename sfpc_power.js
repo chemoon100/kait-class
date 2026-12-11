@@ -1,64 +1,221 @@
 /* ═══════════════════════════════════════════════
-   sfpc_power.js — 코딩 창의 "파워 모드" (12/11)
+   sfpc_power.js — 코딩 창 꾸미기: 테마 5가지 + 파워 모드 (12/11)
 
-   글자를 칠 때마다 커서에서 불꽃이 튀고 코딩 창이 살짝 흔들린다. 줄을 바꾸면(Enter) 조금 크게 터진다.
-   · 처음에는 꺼져 있다. 코딩 창 위의 "파워 모드" 단추로 켜고 끄며, 고른 것은 이 브라우저에 기억한다 (서버에 저장하지 않는다).
-   · 전부 이 화면 안에서만 그린다 — 서버로 보내는 것이 없으므로 서버 부담도 없다.
+   코딩 창 위의 "꾸미기" 단추를 누르면 작은 창이 열린다.
+     · 테마      — SFPC(기본, 사이트 색 그대로) · 밤 · 종이 · 칠판 · 고대비. 코딩 창의 바탕 · 글자 · 강조색만 바뀐다.
+     · 파워 모드 — 글자를 칠 때 커서에서 효과가 터지고 코딩 창이 흔들린다. 처음에는 꺼져 있다.
+         효과: 픽셀 · 불꽃 · 별 · 전류 · 활자(충북 청주의 직지 — 친 글자가 금빛 활자 조각에 찍혀 튄다)
+         흔들림: 0(없음) ~ 5
+   고른 것은 이 브라우저에만 기억한다 (서버에 저장하지 않는다. 다른 컴퓨터에서는 처음 상태).
+
+   · 전부 이 화면 안에서 그린다 — 서버로 보내는 것이 없으므로 서버 부담도 없다.
    · 입력에는 끼어들지 않는다. 붙여넣기 제한 · 키 입력 통계 · 제출은 그대로다 (CodeMirror 의 change 를 듣기만 한다).
-   · 느린 컴퓨터를 위해 불꽃은 한 번에 140개까지만. 불꽃이 다 꺼지면 그리기를 멈춘다.
-   · 기기에서 '동작 줄이기'를 켰으면 흔들림은 빼고 불꽃만 보여 준다.
-   운영진이 전체로 끄려면: 운영 > SFPC > 설정의 "파워 모드 허용"을 끈다 (그러면 이 파일을 아예 부르지 않는다).
+     직접 친 것(+input) · 지운 것(+delete)에만 반응하고, 코드를 불러올 때는 조용하다.
+   · 느린 컴퓨터를 위해 조각은 한 번에 140개까지. 다 사라지면 그리기를 멈춘다.
+   · 기기에서 '동작 줄이기'를 켰으면 흔들림은 뺀다.
+   · 테마 색은 이 파일의 THEMES 표에서 스타일을 만들어 끼운다 (스타일 파일을 따로 두지 않는다).
+   운영진이 전체로 끄려면: 운영 > SFPC > 설정의 "꾸미기 허용"을 끈다 (이 파일을 아예 부르지 않는다 — 꾸미기 단추도 사라진다).
    ═══════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var KEY = 'sfpcPower', MAX = 140;
-  var COLORS = ['#5DCAA5', '#9FE1CB', '#7F77DD', '#CECBF6', '#FAC775', '#FFFFFF'];
+  var MAX = 140;
   var frame = document.getElementById('edFrame');
   var host = frame && frame.querySelector('.CodeMirror');
   var cm = host && host.CodeMirror;
   if (!cm) return;                                   /* 편집기가 없으면(스크립트 꺼짐 등) 아무것도 하지 않는다 */
 
-  var on = false;
-  try { on = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  function load(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ── 단추 ── */
+  /* ── 테마 ──────────────────────────────────────
+     [이름, 바탕, 글자, 줄번호 칸, 줄번호, 커서, 선택, 지금 줄, 예약어, 문자열, 숫자, 주석, 함수 이름, 내장 함수, 그 밖의 이름, 밝은 바탕인가] */
+  var THEMES = {
+    sfpc:     ['SFPC'],
+    night:    ['밤',     '#1E1E1E', '#D4D4D4', '#1E1E1E', '#858585', '#AEAFAD', '#264F78', '#2A2D2E', '#569CD6', '#CE9178', '#B5CEA8', '#6A9955', '#DCDCAA', '#4EC9B0', '#9CDCFE', 0],
+    paper:    ['종이',   '#FFFFFF', '#1F2328', '#F6F8FA', '#6E7781', '#1F2328', '#B6D7FF', '#F3F5F8', '#CF222E', '#0A3069', '#0550AE', '#6E7781', '#8250DF', '#116329', '#953800', 1],
+    board:    ['칠판',   '#1F3B2D', '#F2F0E6', '#1A3327', '#8FB3A0', '#FFFFFF', '#3B6B52', '#24452F', '#FFD479', '#FFB3A7', '#A8E6FF', '#8FB3A0', '#FFFFFF', '#C5E8B7', '#F7C8E0', 0],
+    contrast: ['고대비', '#000000', '#FFFFFF', '#000000', '#C0C0C0', '#FFFF00', '#0050B8', '#1A1A1A', '#FFFF00', '#00FF7F', '#FF9CF5', '#B0B0B0', '#00E5FF', '#FFA500', '#FFFFFF', 0]
+  };
+  var css = '';
+  Object.keys(THEMES).forEach(function (k) {
+    var t = THEMES[k]; if (t.length < 2) return;
+    var p = '#edFrame.edt-' + k;       /* id 로 적어 사이트의 어두운 테마 규칙보다 앞선다 */
+    css += p + '{background:' + t[1] + '}'
+      + p + ' .CodeMirror{background:' + t[1] + ';color:' + t[2] + '}'
+      + p + ' .CodeMirror-gutters{background:' + t[3] + ';border-right-color:' + t[7] + '}'
+      + p + ' .CodeMirror-linenumber{color:' + t[4] + '}'
+      + p + ' .CodeMirror-cursor{border-left-color:' + t[5] + '}'
+      + p + ' .CodeMirror-selected,' + p + ' .CodeMirror-focused .CodeMirror-selected{background:' + t[6] + '}'
+      + p + ' .CodeMirror-line::selection,' + p + ' .CodeMirror-line>span::selection,' + p + ' .CodeMirror-line>span>span::selection{background:' + t[6] + '}'
+      + p + ' .CodeMirror-activeline-background{background:' + t[7] + '}'
+      + p + ' .CodeMirror-placeholder,' + p + ' pre.CodeMirror-placeholder{color:' + t[4] + '}'
+      + p + ' .cm-keyword{color:' + t[8] + '}'
+      + p + ' .cm-string,' + p + ' .cm-string-2{color:' + t[9] + '}'
+      + p + ' .cm-number,' + p + ' .cm-atom{color:' + t[10] + '}'
+      + p + ' .cm-comment{color:' + t[11] + '}'
+      + p + ' .cm-def{color:' + t[12] + '}'
+      + p + ' .cm-builtin,' + p + ' .cm-meta{color:' + t[13] + '}'
+      + p + ' .cm-variable-2,' + p + ' .cm-variable-3,' + p + ' .cm-type{color:' + t[14] + '}'
+      + p + ' .cm-variable,' + p + ' .cm-operator,' + p + ' .cm-property,' + p + ' .cm-bracket,' + p + ' .cm-punctuation{color:' + t[2] + '}'
+      + p + ' .CodeMirror-matchingbracket{color:' + t[5] + ' !important;outline:1px solid ' + t[4] + '}';
+  });
+  /* 꾸미기 창 */
+  css += '#sfpcDeco{padding:0;border:1px solid #4A3F8A;border-radius:12px;background:#1D1238;color:#E8E5F8;width:min(440px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.5)}'
+    + '#sfpcDeco::backdrop{background:rgba(8,4,18,.55)}'
+    + '#sfpcDeco .dk-h{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid #3A3170}'
+    + '#sfpcDeco .dk-h b{font-size:16px;flex:1;color:#fff}'
+    + '#sfpcDeco .dk-x{background:none;border:1px solid #4A3F8A;border-radius:8px;color:#CECBF6;padding:6px 12px;cursor:pointer;font:inherit}'
+    + '#sfpcDeco .dk-b{padding:16px 18px 18px;display:flex;flex-direction:column;gap:18px}'
+    + '#sfpcDeco h3{margin:0 0 10px;font-size:13px;color:#AFA9EC;font-weight:700}'
+    + '#sfpcDeco .dk-row{display:flex;flex-wrap:wrap;gap:8px}'
+    + '#sfpcDeco .dk-t{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border:2px solid transparent;border-radius:10px;background:none;color:#E8E5F8;cursor:pointer;font:inherit;font-size:12px}'
+    + '#sfpcDeco .dk-t i{display:flex;align-items:center;justify-content:center;width:56px;height:38px;border-radius:6px;border:1px solid #4A3F8A;font:700 12px ui-monospace,Menlo,Consolas,monospace;font-style:normal}'
+    + '#sfpcDeco .dk-t[aria-pressed=true]{border-color:#5DCAA5}'
+    + '#sfpcDeco .dk-c{padding:8px 14px;border:1px solid #4A3F8A;border-radius:999px;background:none;color:#E8E5F8;cursor:pointer;font:inherit;font-size:13px}'
+    + '#sfpcDeco .dk-c[aria-pressed=true]{background:#5B4EC2;border-color:#7F77DD;color:#fff}'
+    + '#sfpcDeco .dk-on{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}'
+    + '#sfpcDeco .dk-on input{width:18px;height:18px;accent-color:#5DCAA5}'
+    + '#sfpcDeco .dk-sub{display:flex;flex-direction:column;gap:14px;margin-top:14px}'
+    + '#sfpcDeco .dk-sub[hidden]{display:none}'
+    + '#sfpcDeco .dk-sh{display:flex;align-items:center;gap:12px;font-size:13px}'
+    + '#sfpcDeco .dk-sh input{flex:1;accent-color:#5DCAA5}'
+    + '#sfpcDeco .dk-sh output{min-width:1.5em;text-align:right;font-weight:700;color:#9FE1CB}'
+    + '#sfpcDeco .dk-n{margin:0;font-size:12px;color:#AFA9EC}'
+    + '#sfpcDeco button:focus-visible,#sfpcDeco input:focus-visible{outline:2px solid #5DCAA5;outline-offset:2px}'
+    + '#decoBtn{white-space:nowrap}';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  var theme = load('sfpcEdTheme', 'sfpc'); if (!THEMES[theme]) theme = 'sfpc';
+  function applyTheme() {
+    Object.keys(THEMES).forEach(function (k) { frame.classList.toggle('edt-' + k, k === theme && k !== 'sfpc'); });
+    cm.refresh();
+  }
+  function lightBg() { return THEMES[theme][15] === 1 || (theme === 'sfpc' && !document.documentElement.classList.contains('sfpc-dark')); }
+
+  /* ── 파워 모드 설정 ── */
+  var FX = { pixel: '픽셀', fire: '불꽃', star: '별', bolt: '전류', type: '활자' };
+  var on = load('sfpcPower', '0') === '1';
+  var fx = load('sfpcFx', 'pixel'); if (!FX[fx]) fx = 'pixel';
+  var shakeLv = parseInt(load('sfpcShake', '2'), 10); if (!(shakeLv >= 0 && shakeLv <= 5)) shakeLv = 2;
+
+  /* ── 꾸미기 단추와 창 ── */
   var btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'btn sm sfpc-power-btn'; btn.id = 'powerBtn';
-  btn.title = '글자를 칠 때 불꽃이 튀고 코딩 창이 살짝 흔들립니다';
-  function paintBtn() { btn.textContent = '파워 모드'; btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.classList.toggle('on', on); }
+  btn.type = 'button'; btn.className = 'btn sm'; btn.id = 'decoBtn'; btn.textContent = '꾸미기';
+  btn.title = '코딩 창의 색(테마)과 파워 모드를 고릅니다';
   var fs = document.getElementById('fsBtns');
   if (fs && fs.parentNode) fs.parentNode.insertBefore(btn, fs); else if (frame.parentNode) frame.parentNode.insertBefore(btn, frame);
-  paintBtn();
-  btn.addEventListener('click', function () {
-    on = !on; paintBtn();
-    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
-    if (!on) { parts = []; clear(); frame.style.transform = ''; }
-    cm.focus();
+
+  var dlg = document.createElement('dialog'); dlg.id = 'sfpcDeco'; dlg.setAttribute('aria-label', '코딩 창 꾸미기');
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var head = el('div', 'dk-h'); head.appendChild(el('b', '', '코딩 창 꾸미기'));
+  var xBtn = el('button', 'dk-x', '닫기'); xBtn.type = 'button'; head.appendChild(xBtn); dlg.appendChild(head);
+  var body = el('div', 'dk-b'); dlg.appendChild(body);
+
+  var secT = el('section'); secT.appendChild(el('h3', '', '테마')); var rowT = el('div', 'dk-row'); secT.appendChild(rowT); body.appendChild(secT);
+  var tBtns = {};
+  Object.keys(THEMES).forEach(function (k) {
+    var t = THEMES[k], b = el('button', 'dk-t'); b.type = 'button'; b.dataset.theme = k;
+    var sw = el('i', '', 'ab 12');
+    if (t.length > 1) { sw.style.background = t[1]; sw.style.color = t[2]; sw.innerHTML = '<span style="color:' + t[8] + '">ab</span>&nbsp;<span style="color:' + t[10] + '">12</span>'; }
+    else { sw.style.background = '#1D1238'; sw.style.color = '#E8E5F8'; sw.innerHTML = '<span style="color:#B9B2F2">ab</span>&nbsp;<span style="color:#9FE1CB">12</span>'; }
+    b.appendChild(sw); b.appendChild(el('span', '', t[0]));
+    b.addEventListener('click', function () { theme = k; save('sfpcEdTheme', k); applyTheme(); paint(); });
+    tBtns[k] = b; rowT.appendChild(b);
   });
+
+  var secP = el('section'); secP.appendChild(el('h3', '', '파워 모드'));
+  var lab = el('label', 'dk-on'); var chk = el('input'); chk.type = 'checkbox'; chk.id = 'decoPower'; lab.appendChild(chk);
+  lab.appendChild(el('span', '', '글자를 칠 때 효과가 터집니다')); secP.appendChild(lab);
+  var sub = el('div', 'dk-sub'); secP.appendChild(sub); body.appendChild(secP);
+  var rowF = el('div', 'dk-row'); rowF.setAttribute('role', 'group'); rowF.setAttribute('aria-label', '효과'); sub.appendChild(rowF);
+  var fBtns = {};
+  Object.keys(FX).forEach(function (k) {
+    var b = el('button', 'dk-c', FX[k]); b.type = 'button'; b.dataset.fx = k;
+    b.addEventListener('click', function () { fx = k; save('sfpcFx', k); paint(); demo(); });
+    fBtns[k] = b; rowF.appendChild(b);
+  });
+  var sh = el('label', 'dk-sh'); sh.appendChild(el('span', '', '흔들림'));
+  var rng = el('input'); rng.type = 'range'; rng.min = '0'; rng.max = '5'; rng.step = '1'; rng.id = 'decoShake'; sh.appendChild(rng);
+  var outp = el('output'); sh.appendChild(outp); sub.appendChild(sh);
+  if (calm) sub.appendChild(el('p', 'dk-n', '이 기기는 "동작 줄이기"가 켜져 있어 흔들림 없이 효과만 보입니다.'));
+  body.appendChild(el('p', 'dk-n', '고른 것은 이 브라우저에만 기억됩니다.'));
+  document.body.appendChild(dlg);
+
+  function paint() {
+    Object.keys(tBtns).forEach(function (k) { tBtns[k].setAttribute('aria-pressed', k === theme ? 'true' : 'false'); });
+    Object.keys(fBtns).forEach(function (k) { fBtns[k].setAttribute('aria-pressed', k === fx ? 'true' : 'false'); });
+    chk.checked = on; sub.hidden = !on; rng.value = String(shakeLv); outp.textContent = String(shakeLv);
+    btn.classList.toggle('primary', on);
+  }
+  chk.addEventListener('change', function () { on = chk.checked; save('sfpcPower', on ? '1' : '0'); if (!on) stopAll(); paint(); });
+  rng.addEventListener('input', function () { shakeLv = parseInt(rng.value, 10) || 0; save('sfpcShake', shakeLv); outp.textContent = String(shakeLv); });
+  rng.addEventListener('change', function () { demo(); });
+  btn.addEventListener('click', function () { paint(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); });
+  function closeDlg() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); cm.focus(); }
+  xBtn.addEventListener('click', closeDlg);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });   /* 창 바깥(어두운 곳)을 눌러도 닫힌다 */
 
   /* ── 그림판: 화면 전체에 한 겹, 누르는 것은 그대로 아래로 지나간다 ── */
   var cv = null, c = null, dpr = 1, parts = [], raf = 0, last = 0, shakeT = 0, shakeAmp = 0;
   function ensureCanvas() {
     if (cv) return;
-    cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+    cv = document.createElement('canvas'); cv.id = 'sfpcFxCanvas'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:50';
     document.body.appendChild(cv); c = cv.getContext('2d'); size();
     window.addEventListener('resize', size);
   }
   function size() { if (!cv) return; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(window.innerWidth * dpr); cv.height = Math.round(window.innerHeight * dpr); }
   function clear() { if (c) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); } }
+  function stopAll() { parts = []; clear(); frame.style.transform = ''; shakeT = 0; shakeAmp = 0; }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(a) { return a[(Math.random() * a.length) | 0]; }
+  function push(p) { if (parts.length < MAX) parts.push(p); }
 
-  function burst(x, y, n, power) {
+  /* 효과마다 조각을 만든다. kind 0 보통 글자 · 1 줄바꿈(크게) · 2 지움(작게) */
+  function spawn(x, y, kind, ch) {
     ensureCanvas();
-    for (var i = 0; i < n && parts.length < MAX; i++) {
-      var a = Math.random() * Math.PI * 2, v = (0.4 + Math.random()) * power;
-      parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.6, life: 0, ttl: 0.35 + Math.random() * 0.35,
-                   s: 2 + Math.random() * 3, col: COLORS[(Math.random() * COLORS.length) | 0] });
+    var light = lightBg(), n, i, a, v;
+    if (fx === 'fire') {
+      n = kind === 1 ? 30 : kind === 2 ? 5 : 10;
+      for (i = 0; i < n; i++) push({ t: 'fire', x: x + rnd(-3, 3), y: y, vx: rnd(-40, 40) * (kind === 1 ? 2 : 1), vy: rnd(-200, -70) * (kind === 1 ? 1.4 : 1), life: 0, ttl: rnd(0.35, 0.75), s: rnd(3, 6) });
+    } else if (fx === 'star') {
+      n = kind === 1 ? 9 : kind === 2 ? 1 : 3;
+      var floor = frame.getBoundingClientRect().bottom - 4;
+      for (i = 0; i < n; i++) push({ t: 'star', x: x, y: y, vx: rnd(-150, 150) * (kind === 1 ? 1.5 : 1), vy: rnd(-330, -150), life: 0, ttl: rnd(1.1, 1.7), s: rnd(5, 9), rot: rnd(0, 6.28), vr: rnd(-8, 8), floor: floor, b: 0,
+                                         col: light ? '#E0A100' : '#FFD84D', edge: light ? '#7A5200' : '' });
+    } else if (fx === 'bolt') {
+      n = kind === 1 ? 5 : kind === 2 ? 1 : 2;
+      for (i = 0; i < n; i++) {
+        a = rnd(0, 6.28); v = rnd(40, 110) * (kind === 1 ? 1.6 : 1);
+        var pts = [[x, y]], seg = 5, j;
+        for (j = 1; j <= seg; j++) pts.push([x + Math.cos(a) * v * j / seg + rnd(-9, 9), y + Math.sin(a) * v * j / seg + rnd(-9, 9)]);
+        push({ t: 'bolt', pts: pts, life: 0, ttl: rnd(0.10, 0.18), col: light ? '#0F6E56' : '#5DCAA5', core: light ? '#1D9E75' : '#FFFFFF' });
+      }
+      for (i = 0; i < (kind === 1 ? 8 : 3); i++) { a = rnd(0, 6.28); v = rnd(60, 200); push({ t: 'px', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, ttl: rnd(0.15, 0.3), s: 2, g: 0, col: light ? '#0F6E56' : '#C9FFF0' }); }
+    } else if (fx === 'type') {
+      n = kind === 1 ? 6 : 1;
+      var pool = '직지심체요절청주흥덕사';
+      for (i = 0; i < n; i++) {
+        var glyph = kind === 2 ? '' : (kind === 1 ? pool.charAt((Math.random() * pool.length) | 0) : (ch && ch.trim() ? ch : ''));
+        push({ t: 'type', x: x, y: y, vx: rnd(-110, 110) * (kind === 1 ? 1.5 : 1), vy: rnd(-300, -170), life: 0, ttl: rnd(0.7, 1.0), s: kind === 2 ? 8 : 16, rot: rnd(-0.5, 0.5), vr: rnd(-5, 5), ch: glyph });
+      }
+    } else {
+      n = kind === 1 ? 26 : kind === 2 ? 5 : 8; var pw = kind === 1 ? 300 : kind === 2 ? 150 : 200;
+      var cols = light ? ['#0F6E56', '#1D9E75', '#3C3489', '#5B4EC2', '#BA7517', '#17122B'] : ['#5DCAA5', '#9FE1CB', '#7F77DD', '#CECBF6', '#FAC775', '#FFFFFF'];
+      for (i = 0; i < n; i++) { a = rnd(0, 6.28); v = rnd(0.4, 1.4) * pw; push({ t: 'px', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - pw * 0.6, life: 0, ttl: rnd(0.35, 0.7), s: rnd(2, 5), g: 900, col: pick(cols) }); }
     }
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
   }
-  function shake(amp) { if (calm) return; shakeAmp = Math.max(shakeAmp, amp); shakeT = 0.12; }
+  function shake(kind) {
+    if (calm || shakeLv <= 0) return;
+    shakeAmp = Math.max(shakeAmp, shakeLv * (kind === 1 ? 1.5 : kind === 2 ? 0.6 : 0.8)); shakeT = 0.12;
+  }
+  function starPath(x, y, r, rot) {
+    c.beginPath();
+    for (var i = 0; i < 10; i++) { var rr = i % 2 ? r * 0.45 : r, a = rot + i * Math.PI / 5; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath();
+  }
 
   function tick(ts) {
     var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
@@ -66,29 +223,59 @@
     for (var i = parts.length - 1; i >= 0; i--) {
       var p = parts[i]; p.life += dt;
       if (p.life >= p.ttl) { parts.splice(i, 1); continue; }
-      p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      c.globalAlpha = 1 - p.life / p.ttl; c.fillStyle = p.col;
-      c.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);          /* 네모 불꽃 — 첫 화면의 점 그림과 같은 느낌 */
+      var k = p.life / p.ttl;
+      if (p.t === 'px') {
+        p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        c.globalAlpha = 1 - k; c.fillStyle = p.col; c.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+      } else if (p.t === 'fire') {
+        p.vy -= 60 * dt; p.vx *= 0.97; p.x += p.vx * dt; p.y += p.vy * dt;
+        c.globalAlpha = 1 - k; c.fillStyle = k < 0.2 ? '#FFF4C2' : k < 0.45 ? '#FFC93C' : k < 0.75 ? '#FF7A1A' : '#D62D0B';
+        c.beginPath(); c.arc(p.x, p.y, Math.max(0.6, p.s * (1 - k * 0.8)), 0, 6.2832); c.fill();
+      } else if (p.t === 'star') {
+        p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        if (p.y > p.floor && p.vy > 0 && p.b < 3) { p.y = p.floor; p.vy *= -0.55; p.vx *= 0.8; p.b++; }
+        c.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1; c.fillStyle = p.col; starPath(p.x, p.y, p.s, p.rot); c.fill();
+        if (p.edge) { c.strokeStyle = p.edge; c.lineWidth = 1; c.stroke(); }
+      } else if (p.t === 'bolt') {
+        c.globalAlpha = 1 - k; c.lineJoin = 'round';
+        c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); p.pts.forEach(function (q, j) { c[j ? 'lineTo' : 'moveTo'](q[0], q[1]); }); c.stroke();
+        c.strokeStyle = p.core; c.lineWidth = 1; c.stroke();
+      } else if (p.t === 'type') {
+        p.vy += 950 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillStyle = '#C8962E'; c.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);             /* 금속 활자 조각 */
+        c.fillStyle = '#F2D27A'; c.fillRect(-p.s / 2, -p.s / 2, p.s, 2); c.fillRect(-p.s / 2, -p.s / 2, 2, p.s);
+        c.fillStyle = '#7A5612'; c.fillRect(-p.s / 2, p.s / 2 - 2, p.s, 2); c.fillRect(p.s / 2 - 2, -p.s / 2, 2, p.s);
+        if (p.ch) { c.fillStyle = '#3A2606'; c.font = '700 ' + Math.round(p.s * 0.68) + 'px ui-monospace,Menlo,Consolas,"Malgun Gothic",monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.ch, 0, 1); }
+        c.restore();
+      }
     }
     c.globalAlpha = 1;
     if (shakeT > 0) {
       shakeT -= dt;
-      var k = Math.max(0, shakeT / 0.12) * shakeAmp;
-      frame.style.transform = shakeT > 0 ? 'translate(' + ((Math.random() - 0.5) * 2 * k).toFixed(1) + 'px,' + ((Math.random() - 0.5) * 2 * k).toFixed(1) + 'px)' : '';
+      var m = Math.max(0, shakeT / 0.12) * shakeAmp;
+      frame.style.transform = shakeT > 0 ? 'translate(' + ((Math.random() - 0.5) * 2 * m).toFixed(1) + 'px,' + ((Math.random() - 0.5) * 2 * m).toFixed(1) + 'px)' : '';
       if (shakeT <= 0) shakeAmp = 0;
     }
     if (parts.length || shakeT > 0) raf = requestAnimationFrame(tick);
     else { raf = 0; frame.style.transform = ''; }
   }
 
-  /* ── 글자를 칠 때 ── 직접 친 것(+input) · 지운 것(+delete)에만 반응한다. 코드를 불러오거나 붙여 넣을 때는 조용하다. */
+  /* 꾸미기 창에서 효과 · 흔들림을 바꾸면 한 번 보여 준다 (코딩 창 가운데에서) */
+  function demo() {
+    if (!on) return;
+    var r = frame.getBoundingClientRect();
+    spawn(r.left + r.width / 2, r.top + Math.min(r.height / 2, 160), 1, ''); shake(1);
+  }
+
   cm.on('change', function (inst, ch) {
     if (!on || !ch || (ch.origin !== '+input' && ch.origin !== '+delete')) return;
     var cur = inst.cursorCoords(true, 'window');
-    var x = cur.left, y = (cur.top + cur.bottom) / 2;
-    var enter = ch.origin === '+input' && ch.text && ch.text.length > 1;
-    if (enter) { burst(x, y, 26, 300); shake(3); }
-    else if (ch.origin === '+delete') { burst(x, y, 5, 150); shake(1.2); }
-    else { burst(x, y, 8, 200); shake(1.6); }
+    var kind = ch.origin === '+delete' ? 2 : (ch.text && ch.text.length > 1 ? 1 : 0);
+    spawn(cur.left, (cur.top + cur.bottom) / 2, kind, ch.text && ch.text.length === 1 ? ch.text[0].slice(-1) : '');
+    shake(kind);
   });
+
+  applyTheme(); paint();
 })();

@@ -366,7 +366,7 @@ window.refreshMySubs = function () {
 <link rel="stylesheet" href="<?= asset('cm/cm.css') ?>">
 <script src="<?= asset('cm/cm.js') ?>"></script>
 <script src="<?= asset('judge.js') ?>"></script>
-<?php if (sfpc_site() && sfpc_setting('sfpc_power') === '1'): /* [SFPC] 파워 모드 — 칠 때 불꽃 · 살짝 흔들림. 처음엔 꺼져 있고 학생이 단추로 켠다 (12/11) */ ?>
+<?php if (sfpc_site() && sfpc_setting('sfpc_power') === '1'): /* [SFPC] 코딩 창 꾸미기 — 테마 5가지 · 파워 모드(칠 때 효과 · 흔들림, 처음엔 꺼짐). 학생이 '꾸미기' 단추로 고른다 (12/11) */ ?>
 <script src="<?= asset('sfpc_power.js') ?>"></script>
 <?php endif; ?>
 <?php page_foot(); ?>
