@@ -138,6 +138,9 @@ $site = site_name();
 @media(max-width:860px){
   .lp-top{padding:16px 20px 0}
   .lp-tag{display:none}
+  /* 좁은 화면에서는 제목 · 접수하기가 먼저, 단계 칸(기출문제 등)은 그 아래 — 칸이 많아져 접수하기가 한 화면 아래로 밀렸다 (12/11) */
+  .lp-main{order:2}
+  .lp > .sfpc-stages{order:3; padding:0 20px 40px}
   .lp-main{flex-direction:column; align-items:flex-start; justify-content:center; gap:34px; padding:20px 20px 48px}
   .lp-btns{flex-direction:column; align-items:flex-start; gap:0}
   .lp-stage{display:block; width:100%; height:104px}

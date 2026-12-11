@@ -859,3 +859,7 @@ body:has(.abx) .foot-in b{color:#fff}
 .sfpc-stages.five.light .st b{font-size:21px}
 @media (max-width:1100px){ .sfpc-stages.five .st b{font-size:21px} }
 @media (max-width:860px){ .sfpc-stages.five{grid-template-columns:1fr 1fr} .sfpc-stages.five .st:first-child{grid-column:1 / -1} .sfpc-stages.five .st b{font-size:22px} }
+
+/* 파워 모드 단추 (sfpc_power.js, 12/11) */
+.sfpc-power-btn, #wideBtn{white-space:nowrap}
+.sfpc-power-btn.on{background:var(--b600); border-color:var(--b600); color:#fff}
