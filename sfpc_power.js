@@ -198,7 +198,7 @@
       var pool = '직지심체요절청주흥덕사';
       for (i = 0; i < n; i++) {
         var glyph = kind === 2 ? '' : (kind === 1 ? pool.charAt((Math.random() * pool.length) | 0) : (ch && ch.trim() ? ch : ''));
-        push({ t: 'type', x: x, y: y, vx: rnd(-110, 110) * (kind === 1 ? 1.5 : 1), vy: rnd(-300, -170), life: 0, ttl: rnd(0.7, 1.0), s: kind === 2 ? 8 : 16, rot: rnd(-0.5, 0.5), vr: rnd(-5, 5), ch: glyph });
+        push({ t: 'type', x: x, y: y, vx: rnd(-110, 110) * (kind === 1 ? 1.5 : 1), vy: rnd(-300, -170), life: 0, ttl: rnd(0.7, 1.0), s: kind === 2 ? 7 : 14, rot: rnd(-0.5, 0.5), vr: rnd(-5, 5), ch: glyph, lt: light });
       }
     } else {
       n = kind === 1 ? 26 : kind === 2 ? 5 : 8; var pw = kind === 1 ? 300 : kind === 2 ? 150 : 200;
@@ -250,12 +250,14 @@
         c.strokeStyle = p.core; c.lineWidth = 1; c.stroke();
       } else if (p.t === 'type') {
         p.vy += 950 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-        c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+        c.globalAlpha = (k > 0.55 ? (1 - k) / 0.45 : 1) * 0.9;
         c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
-        c.fillStyle = '#C8962E'; c.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);             /* 금속 활자 조각 */
-        c.fillStyle = '#F2D27A'; c.fillRect(-p.s / 2, -p.s / 2, p.s, 2); c.fillRect(-p.s / 2, -p.s / 2, 2, p.s);
-        c.fillStyle = '#7A5612'; c.fillRect(-p.s / 2, p.s / 2 - 2, p.s, 2); c.fillRect(p.s / 2 - 2, -p.s / 2, 2, p.s);
-        if (p.ch) { c.fillStyle = '#3A2606'; c.font = '700 ' + Math.round(p.s * 0.68) + 'px ui-monospace,Menlo,Consolas,"Malgun Gothic",monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.ch, 0, 1); }
+        /* 활자 조각 — 속은 비치는 금빛, 가는 테두리, 글자도 은은하게 (12/11: 너무 또렷하다는 의견) */
+        c.fillStyle = p.lt ? 'rgba(168,116,0,.16)' : 'rgba(214,168,72,.20)'; c.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);
+        c.shadowColor = p.lt ? '#A87400' : '#F2D27A'; c.shadowBlur = 5;
+        c.strokeStyle = p.lt ? 'rgba(168,116,0,.85)' : 'rgba(242,210,122,.80)'; c.lineWidth = 1; c.strokeRect(-p.s / 2 + 0.5, -p.s / 2 + 0.5, p.s - 1, p.s - 1);
+        c.shadowBlur = 0;
+        if (p.ch) { c.fillStyle = p.lt ? 'rgba(107,74,0,.90)' : 'rgba(255,236,170,.88)'; c.font = '600 ' + Math.round(p.s * 0.66) + 'px ui-monospace,Menlo,Consolas,"Malgun Gothic",monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.ch, 0, 1); }
         c.restore();
       }
     }
