@@ -1527,7 +1527,8 @@ function sfpc_live_script(?array $u, string $root): void {
    · team_id 는 접수의 팀 고유 번호(sfpc_teams.id), problem_id 는 문제의 고유 번호(problems.id).
    · 판정 이름은 AC · WA · RTE · TLE · CE · NO 여섯 가지로 바꿔 내준다. 메모리 초과는 RTE.
      채점 오류(IE)는 내주지 않는다 — 스코어보드에는 "채점 중"으로 보이다가, 재채점해 판정이 나면 그때 나간다.
-   · 팀 계정이 대회 시간 안에 그 대회의 묶음에 낸 제출만. 정식 · 시범 · 교사 구분 없이 모두 내준다. */
+   · 팀 계정이 대회 시간 안에 그 대회의 묶음에 낸 제출만. 정식 · 시범 · 교사 구분 없이 모두 내준다.
+     채점 목록도 그 제출의 채점만 내준다 (두 목록의 기준이 같다). */
 const SFPC_FEED_VERDICT = ['AC' => 'AC', 'WA' => 'WA', 'TLE' => 'TLE', 'MLE' => 'RTE', 'RE' => 'RTE', 'CE' => 'CE'];
 const SFPC_FEED_LANG = ['py' => 'python3', 'python' => 'python3', 'python3' => 'python3', 'c' => 'c', 'cpp' => 'cpp', 'java' => 'java', 'js' => 'javascript', 'javascript' => 'javascript', 'rust' => 'rust', 'r' => 'r'];
 function sfpc_feed_time(int $sec, int $ms = 0): string {
@@ -1579,7 +1580,9 @@ function sfpc_judgements_sync(array $r): void {
 function sfpc_feed_judgements(array $r, int $after = 0): array {
   $c = sfpc_round_time($r); if ($c['state'] === 'unset') return [];
   sfpc_rejudge_tick(); sfpc_judgements_sync($r); $out = [];
-  foreach (all("SELECT * FROM sfpc_judgements WHERE round_id = ? AND id > ? ORDER BY id", [$r['id'], $after]) as $x)
+  /* 제출 목록과 같은 조건으로 거른다 — 회차 시간을 바꾸면 예전 시간에 낸 제출의 채점은 내주지 않는다 (기록은 지우지 않는다) */
+  [$w, $a] = sfpc_feed_scope($r);
+  foreach (all("SELECT j.* FROM sfpc_judgements j JOIN submissions s ON s.id = j.submission_id $w AND j.round_id = ? AND j.id > ? ORDER BY j.id", array_merge($a, [$r['id'], $after])) as $x)
     $out[] = ['id' => (string)$x['id'], 'submission_id' => (string)$x['submission_id'], 'judgement_type_id' => $x['verdict'], 'valid' => (int)$x['valid'] === 1,
               'end_contest_time' => sfpc_feed_time(strtotime($x['end_at']) - $c['from'])];
   return $out;
