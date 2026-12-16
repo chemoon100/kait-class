@@ -790,3 +790,7 @@ html.sfpc-dark .sblock .cap{color:#AFA9EC}
 html.sfpc-dark .sfpc-kc .kc-years a.on{background:#5B4EC2; border-color:#7F77DD; color:#fff}
 html.sfpc-dark .sfpc-kc .kc-stages a.on{color:#9FE1CB; border-bottom-color:#5DCAA5}
 html.sfpc-dark .sfpc-kc .kc-list .kc-no{color:#9FE1CB}
+html.sfpc-dark .sfpc-acc.need{border:2px solid #E0A100; background:#2E2408}
+html.sfpc-dark .sfpc-acc.need summary{color:#FFD36B}
+html.sfpc-dark .sfpc-acc .st.no{color:#FFD36B}
+html.sfpc-dark .sfpc-pwneed{border-color:#E0A100; background:#3A2D08; color:#FFE9A8}

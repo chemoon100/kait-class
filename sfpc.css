@@ -183,6 +183,12 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .sfpc-acc .st{font-size:13px}
 .sfpc-acc .st.ok{color:#1F7A4D}
 .sfpc-acc .st.no{color:#B45309}
+.sfpc-acc.need{border:2px solid #E0A100; background:#FFF8E1}
+.sfpc-acc-badge{display:inline-block; margin-right:6px; padding:2px 9px; border-radius:999px; background:#E0A100; color:#2B1D00; font-size:13px; font-weight:700}
+.sfpc-acc.need summary{font-size:15px; color:#8A5A00}
+.sfpc-pwneed{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin:12px 0; padding:14px 16px; border:2px solid #E0A100; border-radius:12px; background:#FFF3C4; color:#4A3300}
+.sfpc-pwneed b{display:block; font-size:17px; margin-bottom:3px}
+.sfpc-pwneed span{font-size:14px; line-height:1.5}
 .sfpc-acc details{margin-top:8px}
 .sfpc-acc summary{cursor:pointer; font-size:13.5px; color:var(--b700); font-weight:600}
 .sfpc-acc-f{display:flex !important; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}

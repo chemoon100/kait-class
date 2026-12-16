@@ -189,9 +189,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         . (($onsite && sfpc_shirt_closed()) ? ' (티셔츠 조사 마감 뒤)' : '')
         . "\n팀원: " . implode(', ', array_map('sfpc_member_text', $newMembers)));
     }
-    $_SESSION['flash'] = ['msg' => '"' . $in['team_name'] . '" 팀 ' . ($team ? '내용을 고쳤습니다.' : '신청을 접수했습니다.'), 'err' => ''];
+    /* 팀 계정을 나눠 주는 중이면, 새로 접수한 팀은 이어서 비밀번호를 정하도록 그 팀 칸으로 보낸다 */
+    $toAcc = !$team && !$byAdmin && sfpc_account_open();
+    $_SESSION['flash'] = ['msg' => '"' . $in['team_name'] . '" 팀 ' . ($team ? '내용을 고쳤습니다.' : '신청을 접수했습니다.' . ($toAcc ? ' 이어서 아래에서 팀 계정 비밀번호를 정해 주세요.' : '')), 'err' => ''];
     if (!$team) $_SESSION['sfpc_applied'] = 1;   /* 내 팀 화면에서 채팅방 안내를 한 번 보여 준다 */
-    header('Location: ' . $back);
+    header('Location: ' . $back . ($toAcc ? '#team-' . (int)$newId : ''));
     exit;
   }
 }

@@ -104,9 +104,20 @@ sfpc_css();
       <a class="btn sm" href="sfpc_verify.php?next=sfpc_teams.php" style="margin-left:6px">이메일 인증하기</a></div>
   <?php endif; ?>
 
-  <?php if ($accOpen && $teams): ?>
-    <div class="note info">팀 계정이 준비되었습니다. 팀마다 아래 "팀 계정"에서 비밀번호를 정한 뒤, 아이디와 비밀번호를 팀원에게 알려 주세요.
+  <?php if ($accOpen && $teams):
+    /* 비밀번호를 아직 정하지 않은 팀이 있으면 크게 알린다 — 정해야 팀원이 로그인할 수 있다 */
+    $noPw = array_values(array_filter($teams, fn($x) => $x['status'] === 'submitted' && ($x['account_pw_at'] ?? '') === ''));
+    if ($noPw): ?>
+    <div class="sfpc-pwneed" role="alert">
+      <div><b>팀 계정 비밀번호를 정해 주세요<?= count($noPw) > 1 ? ' · ' . count($noPw) . '팀' : '' ?></b>
+        <span>비밀번호를 정해야 팀원이 로그인해서 <?= sfpc_setting('sfpc_kichul_open') === '1' ? '기출문제를 풀 수 있습니다' : '대회에 참가할 수 있습니다' ?>.
+          아직 정하지 않은 팀: <?= h(implode(', ', array_map(fn($x) => $x['team_name'], $noPw))) ?></span></div>
+      <?php if (!$viewAs): ?><a class="btn primary" href="#team-<?= (int)$noPw[0]['id'] ?>">비밀번호 정하러 가기 ↓</a><?php endif; ?>
+    </div>
+    <?php else: ?>
+    <div class="note info">팀 계정이 준비되었습니다. 아이디와 비밀번호를 팀원에게 알려 주세요.
       팀원은 <a href="login.php">로그인</a> 화면에서 그 계정으로 들어옵니다.</div>
+    <?php endif; ?>
   <?php endif; ?>
 
   <div class="sfpc-ro">
@@ -168,12 +179,12 @@ sfpc_css();
         <p class="meta bad-text">반려 사유: <?= h($t['admin_memo']) ?></p>
       <?php endif; ?>
       <?php if ($accOpen && $t['status'] === 'submitted'): $hasPw = ($t['account_pw_at'] ?? '') !== ''; ?>
-        <div class="sfpc-acc">
+        <div class="sfpc-acc<?= $hasPw ? '' : ' need' ?>">
           <div class="sfpc-acc-h">
             <span class="lab">팀 계정</span>
             <code class="id"><?= h(sfpc_account_id($t)) ?></code>
             <?php if ($hasPw): ?><span class="st ok">비밀번호 정함 · <?= h(substr((string)$t['account_pw_at'], 5, 11)) ?></span>
-            <?php else: ?><span class="st no">비밀번호를 아직 정하지 않았습니다</span><?php endif; ?>
+            <?php else: ?><span class="st no"><b class="sfpc-acc-badge">비밀번호를 정해 주세요</b> 정하기 전에는 팀원이 로그인할 수 없습니다</span><?php endif; ?>
           </div>
           <?php if (!$viewAs && $pwOnce && (int)$pwOnce['team'] === (int)$t['id']): ?>
             <div class="sfpc-pwonce" role="status">
