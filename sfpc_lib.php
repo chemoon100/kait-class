@@ -1252,6 +1252,12 @@ function sfpc_set_stage(int $setId): string {
   if (in_array($setId, array_map('intval', explode(',', sfpc_setting('sfpc_ready_sets'))), true)) return 'sfpc_practice';
   return '';
 }
+/* 단계별 붙여넣기 허용 (12/17) — 운영 > SFPC > 설정의 스위치. 저장한 적이 없으면 허용이다 ('0' 일 때만 막는다).
+   $stage: sfpc_set_stage() 가 돌려주는 값. 공부하기 · 준비하기 · 도전하기가 아니면 null (이 스위치와 상관없음 — 묶음의 설정을 따른다). */
+function sfpc_paste_allowed(string $stage): ?bool {
+  $k = ['sfpc_study' => 'sfpc_paste_study', 'sfpc_ready' => 'sfpc_paste_ready', 'sfpc_contest' => 'sfpc_paste_contest'][$stage] ?? null;
+  return $k === null ? null : sfpc_setting($k) !== '0';
+}
 const SFPC_STAGE_NAME = ['sfpc_study' => '공부하기', 'sfpc_ready' => '준비하기', 'sfpc_contest' => '도전하기', 'sfpc_practice' => '연습', 'sfpc_board' => '스코어보드'];
 /* 새 공지가 있으면 깜빡이는 상자 + 그 자리에서 읽는 창 (공부하기 지도 · 준비하기 · 도전하기에 놓는다) */
 function sfpc_notice_box(array $u, string $focusId = ''): void {
