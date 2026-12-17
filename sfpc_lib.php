@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 22;
+const SFPC_SCHEMA = 23;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -362,6 +362,8 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
               3 => ['2027-01-14 13:00', '2027-01-14 15:00'], 4 => ['2027-01-14 21:00', '2027-01-14 23:00']];
   if (SFPC_CONTEST === '2026') foreach ($readyAt as $n => [$f, $t])
     db()->prepare("UPDATE sfpc_rounds SET from_at = ?, to_at = ? WHERE contest = ? AND kind = 'ready' AND sort = ? AND from_at = '' AND to_at = ''")->execute([$f, $t, SFPC_CONTEST, $n]);
+  /* 23 — 회차 묶음에 적어 두던 기간을 비운다 (12/17). 일시는 sfpc_rounds 에만 둔다 — judge_lib.php 의 set_state() 참고. */
+  db()->exec("UPDATE sets SET start_at = NULL, end_at = NULL WHERE (start_at IS NOT NULL OR end_at IS NOT NULL) AND id IN (SELECT set_id FROM sfpc_rounds)");
   $sch = (string)sfpc_setting('sfpc_schedule');
   if ($sch !== '' && SFPC_CONTEST === '2026') {
     $new = preg_replace_callback('/^(\s*[-*]?\s*준비하기\s*[:：]\s*)(.*)$/mu', fn($m) => strpos($m[2], '오후 1시') !== false ? $m[0]
@@ -1286,7 +1288,7 @@ function sfpc_arena_bar(?array $u, string $nav, string $root): bool {
   if (!in_array($page, [$home, 'problem.php'], true)) return false;
   if ($nav !== 'sfpc_board' && !$team && !$admin) return false;      /* 팀 계정이 아닌 사람에게는 안내와 공용 메뉴 */
   if ($admin && $page === 'problem.php' && function_exists('teacher_view') && teacher_view($u)) return false;   /* 교사 화면(수정 버튼)을 쓸 때는 공용 메뉴 */
-  $setId = 0; $end = 0; $name = SFPC_STAGE_NAME[$nav];
+  $setId = 0; $end = 0; $name = SFPC_STAGE_NAME[$nav]; $done = [];
   if ($nav === 'sfpc_practice') {
     $run = $team ? sfpc_run_active((int)$team['id']) : null;
     if ($run) { $setId = (int)$run['set_id']; $end = strtotime($run['ends_at']); }
@@ -1300,6 +1302,8 @@ function sfpc_arena_bar(?array $u, string $nav, string $root): bool {
     if ($c['state'] === 'open') $end = $c['to'];
     if ($r && ($c['state'] === 'open' || $admin)) $setId = (int)$r['set_id'];
     if ($r && $nav === 'sfpc_ready') $name = $r['title'];
+    /* 우리 팀이 맞힌 문제는 글자에 표시한다 (12/17) */
+    if ($team && $setId && $c['state'] !== 'unset') $done = sfpc_icpc_one((int)$team['account_user_id'], $setId, $c['from'], $c['to'])['cells'];
   }
   sfpc_css($root);
   echo '<header class="sfpc-bar"><div class="in"><a class="back" href="' . h($root . ($page === 'problem.php' ? $home : 'index.php')) . '">← ' . ($page === 'problem.php' ? '문제 목록' : 'SFPC') . '</a>'
@@ -1307,7 +1311,8 @@ function sfpc_arena_bar(?array $u, string $nav, string $root): bool {
   if ($end) echo '<span class="pill clock" id="sfClock" data-end="' . $end . '" data-now="' . time() . '">--:--</span>';
   echo '<span class="g"></span>';
   if ($setId) foreach (sfpc_set_problems($setId) as $i => $p)
-    echo '<a class="ltr' . ($page === 'problem.php' && (int)($_GET['no'] ?? 0) === (int)$p['prob_no'] ? ' on' : '') . '" href="' . h($root) . 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $setId . '" title="' . h($p['title']) . '">' . sfpc_letter($i) . '</a>';
+    echo '<a class="ltr' . ($page === 'problem.php' && (int)($_GET['no'] ?? 0) === (int)$p['prob_no'] ? ' on' : '') . (!empty($done[(int)$p['id']]['ok']) ? ' ok' : '')
+       . '" href="' . h($root) . 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $setId . '" title="' . h($p['title']) . (!empty($done[(int)$p['id']]['ok']) ? ' · 맞힘' : '') . '">' . sfpc_letter($i) . '</a>';
   if (($nav === 'sfpc_contest' || $nav === 'sfpc_ready') && (sfpc_setting('sfpc_board_open') === '1' || sfpc_setting('sfpc_board_url') !== '' || $admin)) echo '<a href="' . h($root) . 'sfpc_board.php">스코어보드</a>';
   if ($nav === 'sfpc_board' && ($team || $admin)) echo '<a href="' . h($root) . 'sfpc_contest.php">도전하기</a>';
   if ($team || $admin) echo '<a href="' . h($root) . 'sfpc_ask.php' . ($team && $page === 'problem.php' ? '?new=prob' : '') . '">문의' . sfpc_qna_dot($u) . '</a>';

@@ -160,12 +160,14 @@ switch ($action) {
      본인 것, 그 문제 것만. 평가 묶음은 주지 않는다 (다시 손으로 치게 하는 것이 평가의 목적이다). */
   case 'my_source': {
     $me = require_login();
-    $s = one("SELECT s.user_id, s.problem_id, s.lang, s.source_code, st.set_type
+    $s = one("SELECT s.user_id, s.problem_id, s.set_id, s.lang, s.source_code, st.set_type
               FROM submissions s LEFT JOIN sets st ON st.id = s.set_id WHERE s.id = ?", [(int)($_GET['id'] ?? 0)]);
     if (!$s || (int)$s['user_id'] !== (int)$me['id'] || (int)$s['problem_id'] !== (int)($_GET['pid'] ?? 0)) {
       jerr('내 제출만 불러올 수 있습니다', 403);
     }
-    if (($s['set_type'] ?? '') === 'assessment') jerr('평가에서 낸 코드는 불러올 수 없습니다', 403);
+    /* [SFPC] 준비하기 · 도전하기 묶음은 평가 묶음이지만 자기 코드를 다시 불러올 수 있다 (12/17) */
+    $arena = function_exists('sfpc_site') && sfpc_site() && sfpc_round_by_set((int)($s['set_id'] ?? 0));
+    if (($s['set_type'] ?? '') === 'assessment' && !$arena) jerr('평가에서 낸 코드는 불러올 수 없습니다', 403);
     jout(['ok' => true, 'lang' => (string)$s['lang'], 'source' => (string)$s['source_code']]);
   }
 
@@ -210,7 +212,8 @@ switch ($action) {
     if ($d !== null) $out['diff'] = $d;
 
     /* 평가라면 진행률을 함께 보낸다. 통과할 때마다 화면이 다음 회차를 안내한다. */
-    if ($s['set_type'] === 'assessment' && (int)$s['user_id'] === (int)$me['id']) {
+    if ($s['set_type'] === 'assessment' && (int)$s['user_id'] === (int)$me['id']
+        && !(function_exists('sfpc_site') && sfpc_site() && sfpc_round_by_set((int)$s['set_id']))) {
       $needAc = (int)col("SELECT required_ac FROM set_problems WHERE set_id=? AND problem_id=?",
                          [$s['set_id'], $s['problem_id']]);
       $out['assess'] = [

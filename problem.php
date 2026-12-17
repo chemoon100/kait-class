@@ -49,6 +49,12 @@ if ($u && !empty($_GET['set'])) {
   }
 }
 
+/* [SFPC] 준비하기 · 도전하기(대회) 묶음은 KAIT-CLASS 의 평가 묶음을 쓰지만, 평가의 제약은 두지 않는다 (12/17):
+   붙여넣기를 막지 않고, 맞힌 뒤에도 다시 제출할 수 있고, "N회 통과" 표시를 하지 않는다. 쓰던 코드와 지난 제출도 불러온다. */
+if ($set && function_exists('sfpc_site') && sfpc_site() && sfpc_round_by_set((int)$set['id'])) {
+  $isAssess = false; $noPaste = false; $need = 1;
+}
+
 /* 묶음 안이면 그 묶음에서 허용한 언어만, 아니면 전체 */
 $allowLangs = $set ? set_langs($set) : array_keys(langs());
 /* [SFPC] 전용 사이트: 코딩 창을 화면 높이에 맞춰 크게 쓰고('넓게 보기' 로 세로 배치), 쓰던 코드 · 지난 제출을 다시 불러온다.

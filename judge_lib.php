@@ -236,6 +236,12 @@ function dt_norm(?string $s): string {
 
 /* 기간 상태. start_at/end_at 이 비어 있으면 그 방향으로는 제한이 없다. */
 function set_state(array $s): string {
+  /* [SFPC] 준비하기 · 도전하기 묶음은 회차의 일시(운영 > SFPC > 준비 · 도전)가 기준이다. 묶음에는 기간을 적지 않는다 (12/17) —
+     전에는 회차의 끝에서 1분을 뺀 값을 묶음에 적어 두어, 평가 목록에 끝 시각이 1분 이르게 보였다. */
+  if (!empty($s['id']) && function_exists('sfpc_site') && sfpc_site() && ($r = sfpc_round_by_set((int)$s['id']))) {
+    $st = sfpc_round_time($r)['state'];
+    return $st === 'unset' ? 'before' : $st;
+  }
   $now   = date('Y-m-d H:i');
   $start = dt_norm($s['start_at'] ?? null);   /* 옛 자료에 T 가 남아 있어도 안전하게 */
   $end   = dt_norm($s['end_at'] ?? null);

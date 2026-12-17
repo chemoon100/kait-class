@@ -471,8 +471,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if ((int)$o['id'] !== (int)$r['id'] && $ot['state'] !== 'unset' && sfpc_ts($from) < $ot['to'] && sfpc_ts($to) > $ot['from']) redirect_with('', '"' . $o['title'] . '"와 시간이 겹칩니다.');
     }
     db()->prepare("UPDATE sfpc_rounds SET from_at = ?, to_at = ? WHERE id = ?")->execute([substr($from, 0, 16), substr($to, 0, 16), $r['id']]);
-    /* 묶음의 기간도 맞춘다 — 대회 시간 밖의 제출은 채점 서버가 받지 않는다 */
-    db()->prepare("UPDATE sets SET start_at = ?, end_at = ? WHERE id = ?")->execute([substr($from, 0, 16), date('Y-m-d H:i', sfpc_ts($to) - 60), $r['set_id']]);
+    /* 묶음에는 기간을 적지 않는다 — 대회 시간 밖의 제출은 set_state() 가 회차의 일시를 보고 막는다 (12/17) */
+    db()->prepare("UPDATE sets SET start_at = NULL, end_at = NULL WHERE id = ?")->execute([$r['set_id']]);
     sfpc_log(null, null, $me, 'admin', $r['title'] . ' 일시: ' . substr($from, 0, 16) . ' ~ ' . substr($to, 0, 16));
     redirect_with($r['title'] . '의 일시를 저장했습니다 (' . intdiv(sfpc_ts($to) - sfpc_ts($from), 60) . '분).');
   }

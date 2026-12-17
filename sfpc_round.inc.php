@@ -63,13 +63,6 @@ $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
   <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'STAGE 3' : 'STAGE 2' ?></span><h1><?= h($TITLE) ?> — 곧 시작합니다</h1>
     <p><?= h($fmt($c['from'])) ?> ~ <?= h(date('H:i', $c['to'])) ?> (<?= (int)round(($c['to'] - $c['from']) / 60) ?>분)</p></div>
   <div class="sfpc-count" id="cd" data-at="<?= $c['from'] ?>" data-now="<?= time() ?>">--:--:--</div>
-  <ul class="sfpc-rules">
-    <li>시작 시각이 되면 이 화면에 문제가 나타납니다. 새로 고치지 않아도 됩니다.</li>
-    <li>맞힌 문제가 많은 팀이 위, 같으면 벌점이 적은 팀이 위입니다.</li>
-    <li>벌점은 맞힌 문제마다 "시작부터 맞힐 때까지의 분 + 그 전에 틀린 횟수 × <?= SFPC_WRONG_MIN ?>분"입니다. 끝내 못 맞힌 문제의 오답은 벌점이 없습니다.</li>
-    <li>컴파일 오류는 오답으로 세지 않습니다.</li>
-    <li>순위는 스코어보드에서 봅니다. 이 화면에는 우리 팀의 결과만 나옵니다.</li>
-  </ul>
   <script>
   (function () { var el = document.getElementById('cd'), at = +el.dataset.at, skew = +el.dataset.now - Date.now() / 1000;
     function p(n) { return (n < 10 ? '0' : '') + n; }
@@ -79,14 +72,14 @@ $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
   </script>
 <?php else: $live = $c['state'] === 'open'; ?>
   <div class="sfpc-arena-h"><span class="tag"><?= $live ? 'CONTEST RUNNING' : 'CONTEST OVER' ?></span><h1><?= h($TITLE) ?><?= $live ? '' : ' — 끝났습니다' ?></h1>
-    <p><?= $team ? '우리 팀: 맞힌 문제 <b>' . (int)$sc['solved'] . '</b>개 · 벌점 <b>' . (int)$sc['penalty'] . '</b>분' : h($fmt($c['from'])) . ' ~ ' . h(date('H:i', $c['to'])) ?></p></div>
+    <p><?= $team ? '우리 팀: 맞힌 문제 <b>' . (int)$sc['solved'] . '</b>개' : h($fmt($c['from'])) . ' ~ ' . h(date('H:i', $c['to'])) ?></p></div>
   <?php if (!$probs): ?><div class="sfpc-world-empty">문제가 아직 담기지 않았습니다.</div><?php endif; ?>
   <ol class="sfpc-plist">
     <?php foreach ($probs as $i => $p): $x = $sc['cells'][(int)$p['id']] ?? null; $can = $live || !$team; ?>
       <li class="<?= $x && $x['ok'] ? 'ok' : ($x && $x['tries'] ? 'bad' : '') ?>">
         <<?= $can ? 'a href="problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $setId . '"' : 'span class="a"' ?>>
           <span class="l"><?= sfpc_letter($i) ?></span><span class="t"><?= h($p['title']) ?></span>
-          <span class="s"><?= $x && $x['ok'] ? '맞음 · ' . (int)$x['min'] . '분' . ($x['tries'] ? ' · 오답 ' . (int)$x['tries'] : '') : ($x && $x['pend'] ? '채점 중' : ($x && $x['tries'] ? '오답 ' . (int)$x['tries'] . '번' : ($live ? '풀기 →' : ''))) ?></span>
+          <span class="s"><?= $x && $x['ok'] ? '맞음' . ($x['tries'] ? ' · 오답 ' . (int)$x['tries'] . '번' : '') : ($x && $x['pend'] ? '채점 중' : ($x && $x['tries'] ? '오답 ' . (int)$x['tries'] . '번' : ($live ? '풀기 →' : ''))) ?></span>
         </<?= $can ? 'a' : 'span' ?>></li>
     <?php endforeach; ?>
   </ol>
