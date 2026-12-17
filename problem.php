@@ -54,8 +54,8 @@ if ($u && !empty($_GET['set'])) {
 if ($set && function_exists('sfpc_site') && sfpc_site() && sfpc_round_by_set((int)$set['id'])) {
   $isAssess = false; $noPaste = false; $need = 1;
 }
-/* [SFPC] 공부하기 · 준비하기 · 도전하기의 붙여넣기는 운영 > SFPC > 설정의 스위치를 따른다 (묶음의 "붙여넣기 막기"보다 먼저) */
-if ($set && function_exists('sfpc_site') && sfpc_site() && ($pa = sfpc_paste_allowed(sfpc_set_stage((int)$set['id']))) !== null) $noPaste = !$pa;
+/* [SFPC] 기출문제 · 공부하기 · 준비하기 · 도전하기의 붙여넣기는 운영 > SFPC > 설정의 스위치를 따른다 (묶음의 "붙여넣기 막기"보다 먼저) */
+if ($set && function_exists('sfpc_site') && sfpc_site() && ($pa = sfpc_paste_allowed((int)$set['id'])) !== null) $noPaste = !$pa;
 
 /* 묶음 안이면 그 묶음에서 허용한 언어만, 아니면 전체 */
 $allowLangs = $set ? set_langs($set) : array_keys(langs());

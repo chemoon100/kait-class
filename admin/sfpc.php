@@ -552,7 +552,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['chat_url'])) { $cu = trim((string)$_POST['chat_url']); setting_set('sfpc_chat_url', preg_match('#^https://[^\s<>"\']+$#', $cu) ? substr($cu, 0, 200) : ''); }
     setting_set('sfpc_contact', sfpc_clean((string)($_POST['contact'] ?? ''), 100));
     setting_set('sfpc_about', $about);
-    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open', 'kichul_open', 'dark', 'power', 'paste_study', 'paste_ready', 'paste_contest'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
+    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open', 'kichul_open', 'dark', 'power', 'paste_kichul', 'paste_study', 'paste_ready', 'paste_contest'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
     redirect_with('설정을 저장했습니다.');
   }
 
@@ -1492,12 +1492,12 @@ sfpc_css('../');
 
     <fieldset>
       <legend>붙여넣기</legend>
-      <?php foreach (['paste_study' => '공부하기', 'paste_ready' => '준비하기 (1~4회 모두)', 'paste_contest' => '도전하기'] as $pk => $pn): ?>
+      <?php foreach (['paste_kichul' => '기출문제', 'paste_study' => '공부하기', 'paste_ready' => '준비하기 (1~4회 모두)', 'paste_contest' => '도전하기'] as $pk => $pn): ?>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="<?= $pk ?>" value="1"<?= sfpc_setting('sfpc_' . $pk) !== '0' ? ' checked' : '' ?>>
         <?= $pn ?> — 붙여넣기 허용</label>
       <?php endforeach; ?>
       <p class="small muted" style="margin:0 0 16px">끄면 그 단계의 문제 화면에서 코딩 창에 붙여넣기와 끌어다 놓기가 막히고, 시도한 횟수가 제출 기록에 남습니다.
-        자기가 쓰던 코드와 "이전 제출" 불러오기는 그대로 됩니다. 브라우저 화면에서 막는 것이라 완전한 차단은 아닙니다. 기출문제는 이 스위치와 상관없이 허용입니다.</p>
+        자기가 쓰던 코드와 "이전 제출" 불러오기는 그대로 됩니다. 브라우저 화면에서 막는 것이라 완전한 차단은 아닙니다.</p>
     </fieldset>
 
     <fieldset>
