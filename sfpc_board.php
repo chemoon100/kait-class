@@ -40,7 +40,7 @@ $final = sfpc_setting('sfpc_board_final') === '1';
   <?php else: ?>
   <div class="sfpc-board-wrap"><table>
     <thead><tr><th class="r">순위</th><th class="tm">팀</th><th class="n">맞힌 문제</th><th class="n">벌점</th>
-      <?php foreach ($probs as $i => $p): ?><th class="p" title="<?= $c['state'] === 'after' || is_admin($u) ? h($p['title']) : '' ?>"><?= sfpc_letter($i) ?></th><?php endforeach; ?></tr></thead>
+      <?php $lab = sfpc_labels($probs); foreach ($probs as $i => $p): ?><th class="p g<?= $lab[$i]['g'] % 5 ?>" title="<?= $c['state'] === 'after' || is_admin($u) ? h($p['title']) : '' ?>"><?= $lab[$i]['label'] ?></th><?php endforeach; ?></tr></thead>
     <tbody>
     <?php $sep = false; foreach ($b['rows'] as $r): $t = $r['team']; $mine = $team && (int)$team['id'] === (int)$t['id'];
       if (!$r['ranked'] && !$sep): $sep = true; ?><tr class="sep"><td colspan="<?= 4 + count($probs) ?>">시범참가 (순위 없음)</td></tr><?php endif; ?>

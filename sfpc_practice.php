@@ -72,10 +72,10 @@ $past  = $team ? all("SELECT * FROM sfpc_runs WHERE contest = ? AND team_id = ? 
   <div class="sfpc-arena-h"><span class="tag">NOW PLAYING</span><h1><?= h($sets[(int)$run['set_id']]['title'] ?? '연습') ?></h1>
     <p>남은 시간은 위쪽 띠에 있습니다. 맞힌 문제 <b><?= (int)$sc['solved'] ?></b>개 · 벌점 <b><?= (int)$sc['penalty'] ?></b>분</p></div>
   <ol class="sfpc-plist">
-    <?php foreach ($probs as $i => $p): $c = $sc['cells'][(int)$p['id']] ?? null; ?>
+    <?php $lab = sfpc_labels($probs); foreach ($probs as $i => $p): $c = $sc['cells'][(int)$p['id']] ?? null; ?>
       <li class="<?= $c && $c['ok'] ? 'ok' : ($c && $c['tries'] ? 'bad' : '') ?>">
         <a href="problem.php?no=<?= (int)$p['prob_no'] ?>&amp;set=<?= (int)$run['set_id'] ?>">
-          <span class="l"><?= sfpc_letter($i) ?></span><span class="t"><?= h($p['title']) ?></span>
+          <span class="l g<?= $lab[$i]['g'] % 5 ?>"><?= $lab[$i]['label'] ?></span><span class="t"><?= h($p['title']) ?></span>
           <span class="s"><?= $c && $c['ok'] ? '맞음 · ' . (int)$c['min'] . '분' . ($c['tries'] ? ' · 오답 ' . (int)$c['tries'] : '') : ($c && $c['pend'] ? '채점 중' : ($c && $c['tries'] ? '오답 ' . (int)$c['tries'] . '번' : '풀기 →')) ?></span>
         </a></li>
     <?php endforeach; ?>

@@ -75,10 +75,10 @@ $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
     <p><?= $team ? '우리 팀: 맞힌 문제 <b>' . (int)$sc['solved'] . '</b>개' : h($fmt($c['from'])) . ' ~ ' . h(date('H:i', $c['to'])) ?></p></div>
   <?php if (!$probs): ?><div class="sfpc-world-empty">문제가 아직 담기지 않았습니다.</div><?php endif; ?>
   <ol class="sfpc-plist">
-    <?php foreach ($probs as $i => $p): $x = $sc['cells'][(int)$p['id']] ?? null; $can = $live || !$team; ?>
+    <?php $lab = sfpc_labels($probs); foreach ($probs as $i => $p): $x = $sc['cells'][(int)$p['id']] ?? null; $can = $live || !$team; ?>
       <li class="<?= $x && $x['ok'] ? 'ok' : ($x && $x['tries'] ? 'bad' : '') ?>">
         <<?= $can ? 'a href="problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $setId . '"' : 'span class="a"' ?>>
-          <span class="l"><?= sfpc_letter($i) ?></span><span class="t"><?= h($p['title']) ?></span>
+          <span class="l g<?= $lab[$i]['g'] % 5 ?>"><?= $lab[$i]['label'] ?></span><span class="t"><?= h($p['title']) ?></span>
           <span class="s"><?= $x && $x['ok'] ? '맞음' . ($x['tries'] ? ' · 오답 ' . (int)$x['tries'] . '번' : '') : ($x && $x['pend'] ? '채점 중' : ($x && $x['tries'] ? '오답 ' . (int)$x['tries'] . '번' : ($live ? '풀기 →' : ''))) ?></span>
         </<?= $can ? 'a' : 'span' ?>></li>
     <?php endforeach; ?>

@@ -481,9 +481,13 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .sfpc-bar .clock{font-size:15px; background:#0B2A25; min-width:64px; text-align:center}
 .sfpc-bar .clock.low{background:#4A1414; color:#F7C1C1; animation:sfpcBlink 1s steps(2) infinite}
 .sfpc-bar .ltr{display:inline-block; min-width:24px; text-align:center; padding:2px 5px; border:1px solid #3C3489; border-radius:5px}
-.sfpc-bar .ltr.on{background:transparent; color:#FAC775; border:2px solid #FAC775; padding:1px 4px; font-weight:700}
-.sfpc-bar .ltr.ok{background:#5DCAA5; color:#04342C; border-color:#5DCAA5}
-.sfpc-bar .ltr.ok.on{border:2px solid #FAC775; color:#04342C}
+/* 문제 세트의 색 (12/17) — 스코어보드와 같은 순서: 초록 · 파랑 · 노랑 · 분홍 · 보라, 그다음은 되풀이 */
+.sfpc-arcade, .sfpc-bar, .sfpc-board{--g0:#5DCAA5; --g1:#7FB6F5; --g2:#FAC775; --g3:#F08FB5; --g4:#B8A6F5}
+.g0{--gc:var(--g0)} .g1{--gc:var(--g1)} .g2{--gc:var(--g2)} .g3{--gc:var(--g3)} .g4{--gc:var(--g4)}
+.sfpc-bar .ltr{color:var(--gc, #CECBF6); border-color:var(--gc, #3C3489); min-width:26px}
+.sfpc-bar .ltr.ok{background:var(--gc, #5DCAA5); color:#170F2E; border-color:var(--gc, #5DCAA5)}          /* 맞힌 문제: 그 색으로 채움 */
+.sfpc-bar .ltr.on{outline:2px solid #fff; outline-offset:1px; font-weight:700}                             /* 지금 보는 문제: 흰 테두리 */
+.sfpc-board th.p{color:var(--gc, #8F88C9)}
 .sfpc-world-note.ok{border-color:#1D9E75; color:#9FE1CB}
 .sfpc-world-note.bad{border-color:#E24B4A; color:#F7C1C1}
 .sfpc-world-note a, .sfpc-frozen a{color:#FAC775}
@@ -506,8 +510,9 @@ table.sfpc-pvlinks td a:hover{text-decoration:none; background:var(--b50)}
 .sfpc-plist .l{flex:0 0 36px; height:36px; display:flex; align-items:center; justify-content:center; background:#3C3489; border-radius:6px; font-size:17px}
 .sfpc-plist .t{flex:1; min-width:0; font-size:15px}
 .sfpc-plist .s{font-size:12px; color:#AFA9EC; white-space:nowrap}
-.sfpc-plist li.ok a, .sfpc-plist li.ok .a{border-color:#1D9E75} .sfpc-plist li.ok .l{background:#1D9E75; color:#04342C} .sfpc-plist li.ok .s{color:#5DCAA5}
-.sfpc-plist li.bad .l{background:#993C1D} .sfpc-plist li.bad .s{color:#F0997B}
+.sfpc-plist .l{flex-basis:44px; background:transparent; border:2px solid var(--gc, #3C3489); color:var(--gc, #fff)}
+.sfpc-plist li.ok a, .sfpc-plist li.ok .a{border-color:#1D9E75} .sfpc-plist li.ok .l{background:var(--gc, #1D9E75); color:#170F2E} .sfpc-plist li.ok .s{color:#5DCAA5}
+.sfpc-plist li.bad .s{color:#F0997B}
 .sfpc-giveup{margin:0 auto; font-size:12px; color:#8F88C9} .sfpc-giveup summary{cursor:pointer; text-align:center}
 .sfpc-giveup form{margin-top:10px; padding:14px; border:1px dashed #993C1D; border-radius:10px; color:#CECBF6}
 .sfpc-giveup input{width:90px; margin:0 8px}

@@ -557,10 +557,6 @@ html.sfpc-dark .sfpc-ask-thread .by time{color:#8780A6}
 html.sfpc-dark .sfpc-ask-form textarea{border:1px solid #3D2B5C}
 html.sfpc-dark .sfpc-bar .clock{background:#0B2A25}
 html.sfpc-dark .sfpc-bar .clock.low{background:#4A1414; color:#F7C1C1}
-html.sfpc-dark .sfpc-bar .ltr{border:1px solid #3C3489}
-html.sfpc-dark .sfpc-bar .ltr.on{background:transparent; color:#FAC775; border:2px solid #FAC775}
-html.sfpc-dark .sfpc-bar .ltr.ok{background:#5DCAA5; color:#04342C; border-color:#5DCAA5}
-html.sfpc-dark .sfpc-bar .ltr.ok.on{background:#5DCAA5; border:2px solid #FAC775; color:#04342C}
 html.sfpc-dark .sfpc-arcade .sfpc-arena-h p b{color:#FAC775}
 html.sfpc-dark .sfpc-coins{color:#AFA9EC}
 html.sfpc-dark .sfpc-coins i{border:3px solid #3C3489; background:#1D1238}
@@ -576,12 +572,9 @@ html.sfpc-dark .sfpc-sets .big:hover:not(:disabled){background:#5DCAA5; color:#C
 html.sfpc-dark .sfpc-sets .big:disabled{border-color:#3C3489; background:#140A24; color:#A09BC6}
 html.sfpc-dark .sfpc-plist a, html.sfpc-dark .sfpc-plist .a{border:2px solid #3C3489; background:#1D1238; color:#FFFFFF}
 html.sfpc-dark .sfpc-plist a:hover{border-color:#573D83}
-html.sfpc-dark .sfpc-plist .l{background:#3C3489}
 html.sfpc-dark .sfpc-plist .s{color:#AFA9EC}
 html.sfpc-dark .sfpc-plist li.ok a, html.sfpc-dark .sfpc-plist li.ok .a{border-color:#1D9E75}
-html.sfpc-dark .sfpc-plist li.ok .l{background:#1D9E75; color:#C7FAF2}
 html.sfpc-dark .sfpc-plist li.ok .s{color:#5DCAA5}
-html.sfpc-dark .sfpc-plist li.bad .l{background:#993C1D}
 html.sfpc-dark .sfpc-plist li.bad .s{color:#F0997B}
 html.sfpc-dark .sfpc-giveup{color:#8F88C9}
 html.sfpc-dark .sfpc-giveup form{border:1px dashed #993C1D; color:#CECBF6}

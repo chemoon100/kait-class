@@ -133,7 +133,8 @@ if (isset($_GET['export'])) {
     };
     if ($_GET['export'] === 'problems') {
       $r = sfpc_round((int)($_GET['r'] ?? 0)); if (!$r) { http_response_code(404); exit; }
-      $out = []; foreach (sfpc_set_problems((int)$r['set_id']) as $i => $pp) $out[] = ['id' => (string)$pp['id'], 'label' => sfpc_letter($i), 'name' => $pp['title']];
+      $ep = sfpc_set_problems((int)$r['set_id']); $el = sfpc_labels($ep);
+      $out = []; foreach ($ep as $i => $pp) $out[] = ['id' => (string)$pp['id'], 'label' => $el[$i]['label'], 'name' => $pp['title']];
       $json('sfpc-contest-' . (int)$r['id'] . '-problems.json', ['contest_id' => (string)$r['id'], 'contest_name' => $r['title'], 'start' => $r['from_at'], 'end' => $r['to_at'], 'problems' => $out]);
     }
     $rows = all("SELECT * FROM sfpc_teams WHERE contest = ? AND status = 'submitted' ORDER BY id", [SFPC_CONTEST]);
@@ -1313,7 +1314,7 @@ sfpc_css('../');
     <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="rj_start"><input type="hidden" name="set" value="<?= $selSet ?>">
     <div class="row">
       <div class="field"><label for="rjp">문제</label><select id="rjp" name="problem"><option value="0">모든 문제</option>
-        <?php foreach (sfpc_set_problems($selSet) as $i => $pp): ?><option value="<?= (int)$pp['id'] ?>"><?= sfpc_letter($i) ?> · <?= h($pp['title']) ?></option><?php endforeach; ?></select></div>
+        <?php $sp_ = sfpc_set_problems($selSet); $sl_ = sfpc_labels($sp_); foreach ($sp_ as $i => $pp): ?><option value="<?= (int)$pp['id'] ?>"><?= $sl_[$i]['label'] ?> · <?= h($pp['title']) ?></option><?php endforeach; ?></select></div>
       <div class="field"><label for="rjt">팀</label><select id="rjt" name="team_user"><option value="0">모든 팀</option>
         <?php foreach (all("SELECT team_name, account_user_id FROM sfpc_teams WHERE contest = ? AND account_user_id > 0 ORDER BY team_name", [SFPC_CONTEST]) as $tt): ?><option value="<?= (int)$tt['account_user_id'] ?>"><?= h($tt['team_name']) ?></option><?php endforeach; ?></select></div>
     </div>

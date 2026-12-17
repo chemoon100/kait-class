@@ -1108,6 +1108,24 @@ function sfpc_set_problems(int $setId): array {
   return all("SELECT p.id, p.prob_no, p.title FROM set_problems sp JOIN problems p ON p.id = sp.problem_id WHERE sp.set_id = ? ORDER BY sp.sort, sp.id", [$setId]);
 }
 function sfpc_letter(int $i): string { return $i < 26 ? chr(65 + $i) : chr(65 + intdiv($i, 26) - 1) . chr(65 + $i % 26); }
+/* 문제 이름표 (12/17) — SFPC 문제는 한 주제가 두세 문제로 된 세트다: 0 은 손으로 원리, 1 은 코딩 (가끔 2 까지).
+   제목 끝의 숫자를 보고 저절로 매긴다: "주차 공간0" · "주차 공간1" → A0 · A1, "한라봉 포장0" → B0.
+   · 끝 숫자를 뺀 제목이 같은 문제끼리 한 세트. 세트는 처음 나온 순서대로 A, B, C…
+   · 끝에 숫자가 없거나, 세트에 문제가 하나뿐이면 글자만 쓴다 (A, B, C…).
+   돌려주는 값: 문제 순서대로 [['label' => 'A0', 'g' => 세트 번호(0부터)], …]. g 는 색을 고르는 데 쓴다 (sfpc.css 의 .g0 ~ .g4). */
+function sfpc_labels(array $probs): array {
+  $base = []; $dig = []; $grp = []; $n = [];
+  foreach (array_values($probs) as $i => $p) {
+    $t = trim((string)($p['title'] ?? ''));
+    if (preg_match('/^(.*\D)\s*(\d)$/u', $t, $m)) { $base[$i] = 'n:' . trim($m[1]); $dig[$i] = $m[2]; }
+    else { $base[$i] = 't:' . $i . ':' . $t; $dig[$i] = ''; }
+    if (!isset($grp[$base[$i]])) $grp[$base[$i]] = count($grp);
+    $n[$base[$i]] = ($n[$base[$i]] ?? 0) + 1;
+  }
+  $out = [];
+  foreach ($base as $i => $b) $out[] = ['label' => sfpc_letter($grp[$b]) . ($n[$b] > 1 ? $dig[$i] : ''), 'g' => $grp[$b]];
+  return $out;
+}
 /* 준비하기의 문제 세트들. 하나도 없으면 첫 세트를 만든다. */
 function sfpc_ready_sets(): array {
   $out = [];
@@ -1310,9 +1328,10 @@ function sfpc_arena_bar(?array $u, string $nav, string $root): bool {
      . '<b>' . h($name) . '</b>';
   if ($end) echo '<span class="pill clock" id="sfClock" data-end="' . $end . '" data-now="' . time() . '">--:--</span>';
   echo '<span class="g"></span>';
-  if ($setId) foreach (sfpc_set_problems($setId) as $i => $p)
-    echo '<a class="ltr' . ($page === 'problem.php' && (int)($_GET['no'] ?? 0) === (int)$p['prob_no'] ? ' on' : '') . (!empty($done[(int)$p['id']]['ok']) ? ' ok' : '')
-       . '" href="' . h($root) . 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $setId . '" title="' . h($p['title']) . (!empty($done[(int)$p['id']]['ok']) ? ' · 맞힘' : '') . '">' . sfpc_letter($i) . '</a>';
+  $bp = $setId ? sfpc_set_problems($setId) : []; $bl = sfpc_labels($bp);
+  foreach ($bp as $i => $p)
+    echo '<a class="ltr g' . ($bl[$i]['g'] % 5) . ($page === 'problem.php' && (int)($_GET['no'] ?? 0) === (int)$p['prob_no'] ? ' on' : '') . (!empty($done[(int)$p['id']]['ok']) ? ' ok' : '')
+       . '" href="' . h($root) . 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $setId . '" title="' . h($p['title']) . (!empty($done[(int)$p['id']]['ok']) ? ' · 맞힘' : '') . '">' . $bl[$i]['label'] . '</a>';
   if (($nav === 'sfpc_contest' || $nav === 'sfpc_ready') && (sfpc_setting('sfpc_board_open') === '1' || sfpc_setting('sfpc_board_url') !== '' || $admin)) echo '<a href="' . h($root) . 'sfpc_board.php">스코어보드</a>';
   if ($nav === 'sfpc_board' && ($team || $admin)) echo '<a href="' . h($root) . 'sfpc_contest.php">도전하기</a>';
   if ($team || $admin) echo '<a href="' . h($root) . 'sfpc_ask.php' . ($team && $page === 'problem.php' ? '?new=prob' : '') . '">문의' . sfpc_qna_dot($u) . '</a>';
