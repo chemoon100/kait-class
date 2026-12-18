@@ -229,7 +229,7 @@ page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' =
              data-boss="<?= h($sfBoss) ?>" data-tall="<?= $sfTall ? '1' : '0' ?>" data-keep="<?= $sfKeep ? '1' : '0' ?>" data-uid="<?= (int)$u['id'] ?>"
              data-pastemsg="<?= h($isAssess
                  ? '이 평가에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.'
-                 : '이 수업에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.') ?>">
+                 : (function_exists('sfpc_site') && sfpc_site() ? '여기서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.' : '이 수업에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.')) ?>">
           <div class="subhead">
             <label for="lang">언어</label>
             <select id="lang" style="width:auto">
@@ -251,7 +251,7 @@ page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' =
                실제로 붙여넣기를 시도한 순간에는 아래 pasteMsg 가 알려 준다. */
             $ph = !$noPaste ? '여기에 코드를 작성하세요'
                 : ($isAssess ? '이 평가에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.'
-                             : '이 수업에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.');
+                             : (function_exists('sfpc_site') && sfpc_site() ? '여기서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.' : '이 수업에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.'));
           ?>
           <?php if ($sfKeep): /* [SFPC] 이전 제출 — 누르면 그 코드와 언어가 편집기에 들어온다 */ ?>
           <div class="prevrow">

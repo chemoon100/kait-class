@@ -874,3 +874,8 @@ body:has(.abx) .foot-in b{color:#fff}
 @media (max-width:860px){ .sfpc-stages.five{grid-template-columns:1fr 1fr} .sfpc-stages.five .st:first-child{grid-column:1 / -1} .sfpc-stages.five .st b{font-size:22px} }
 /* 꾸미기 단추 옆의 넓게 보기 — 줄이 바뀌지 않게 (12/11) */
 #wideBtn{white-space:nowrap}
+
+/* 내 팀 — 팀 정보 복사하기 (12/18) */
+.sfpc-share{margin-top:10px}
+.sfpc-share > summary{cursor:pointer; font-weight:600}
+.sfpc-share-t{margin:8px 0; padding:12px 14px; border:1px solid #D8D4F0; border-radius:10px; background:#FAFAFE; font:inherit; font-size:14px; line-height:1.6; white-space:pre-wrap; word-break:break-word; user-select:all}

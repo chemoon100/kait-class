@@ -125,7 +125,7 @@ sfpc_preview_bar();
         <li><span class="s">STEP 1</span><b>지도교사 가입</b><span class="d">아이디와 연락처를 등록합니다.</span></li>
         <li><span class="s">STEP 2</span><b>팀 신청</b><span class="d">지역 · 학교 · 팀명 · 팀원을 입력합니다.</span></li>
         <li><span class="s">STEP 3</span><b>확인과 수정</b><span class="d">마감 전까지 내 팀에서 고칩니다.</span></li>
-        <li><span class="s">STEP 4</span><b>팀 계정 안내</b><span class="d">마감 뒤 팀마다 계정을 드립니다.</span></li>
+        <li><span class="s">STEP 4</span><b>팀 계정</b><span class="d">내 팀에서 비밀번호를 정해 팀원에게 전합니다.</span></li>
       </ol>
     </section>
 
@@ -165,7 +165,7 @@ sfpc_preview_bar();
         </ul>
       <?php elseif ($schedule !== ''): ?><div class="md abx-md"><?= md($schedule) ?></div>
       <?php else: ?><p class="abx-sub">공부하기 · 준비하기 · 도전하기 일정은 곧 알려 드립니다.</p><?php endif; ?>
-      <?php if ($aboutOn): ?><p class="abx-sub">SFPC 가 무엇인지, 참가 구분과 팀 구성은 <a href="sfpc_about.php">SFPC 안내</a>에서 볼 수 있습니다.</p><?php endif; ?>
+      <?php if ($aboutOn): ?><p class="abx-sub">SFPC가 무엇인지, 참가 구분과 팀 구성은 <a href="sfpc_about.php">SFPC 안내</a>에서 볼 수 있습니다.</p><?php endif; ?>
     </section>
 
     <footer class="abx-foot">

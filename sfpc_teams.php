@@ -209,11 +209,28 @@ sfpc_css();
             <p class="hint">팀원들이 이 아이디와 비밀번호로 함께 로그인합니다. 비밀번호는 저장된 것을 다시 볼 수 없으니, 잊으면 새로 정해 주세요.</p>
           </details>
           <?php endif; ?>
+          <?php /* 팀원에게 그대로 전할 글 (12/18) */ ?>
+          <details class="sfpc-share"<?= $hasPw ? ' open' : '' ?>>
+            <summary>팀 정보 복사하기</summary>
+            <p class="hint">팀원에게 보낼 글입니다. 복사한 뒤 <b>비밀번호만 직접 적어서</b> 전해 주세요.</p>
+            <pre class="sfpc-share-t"><?= h(sfpc_team_share_text($t, $members)) ?></pre>
+            <button type="button" class="btn sm primary js-share-copy">복사하기</button>
+          </details>
         </div>
       <?php endif; ?>
     </div>
   <?php endforeach; endif; ?>
 
+  <script>
+  /* 팀 정보 복사하기 — 글 상자의 내용을 그대로 복사한다 */
+  document.querySelectorAll('.js-share-copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('.sfpc-share-t'), txt = pre.textContent, done = function () { b.textContent = '복사했습니다'; setTimeout(function () { b.textContent = '복사하기'; }, 2000); };
+      var old = function () { var r = document.createRange(); r.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (e) { b.textContent = '글을 직접 선택해 복사해 주세요'; } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, old); else old();
+    });
+  });
+  </script>
   <?php if ($canEdit): ?>
     <div class="btnrow" style="margin-top:18px">
       <a class="btn primary" href="sfpc_team.php?kind=student">학생 팀 추가</a>

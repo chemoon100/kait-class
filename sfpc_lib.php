@@ -855,7 +855,7 @@ function sfpc_gate(string $settingKey, string $title, ?array $u): bool {
   echo '<div class="wrap narrow"><div class="sfpc-soon">'
      . '<p class="sfpc-soon-k">' . h(sfpc_setting('sfpc_title')) . '</p>'
      . '<h1>' . h($title) . ' 화면은 준비 중입니다</h1>'
-     . '<p>일정에 맞춰 열립니다. 지금은 참가 접수만 받고 있습니다.</p>'
+     . '<p>일정에 맞춰 열립니다. ' . (sfpc_kichul_open() ? '지금은 참가 접수를 받고 있고, <a href="sfpc_kichul.php">기출문제</a>를 풀어 볼 수 있습니다.' : '지금은 참가 접수만 받고 있습니다.') . '</p>'
      . ($schedule !== '' ? '<div class="md sfpc-soon-sch">' . md($schedule) . '</div>' : '')
      . '<p style="margin-top:22px"><a class="btn primary" href="sfpc.php">SFPC 안내와 참가 접수</a></p>'
      . '</div></div>';
@@ -903,7 +903,7 @@ function sfpc_about_default(): string {
   $md .= "## 진행 순서\n\n";
   $md .= "1. **접수** — 지도교사가 가입하고 팀을 신청합니다. 마감 전까지 고칠 수 있습니다.\n";
   $md .= "2. **공부하기** — 기초 문제를 풀며 준비합니다. 중학생 팀은 수료하면 정식참가자가 됩니다.\n";
-  $md .= "3. **준비하기** — 도전하기와 같은 환경에서 미리 경험해봅니다.\n";
+  $md .= "3. **준비하기** — 도전하기와 같은 환경에서 미리 경험해 봅니다.\n";
   $md .= "4. **도전하기** — 결과는 스코어보드에서 봅니다.\n\n";
   $md .= "## 지난 SFPC\n\n";
   $md .= "- **스코어보드**: [2021 제주](https://sfpc.kr/2021sfpc/) · [2022 경북](https://sfpc.kr/2022sfpc/) · [2023 전북](https://sfpc.kr/2023sfpc/) · [2024 충남](https://sfpc.kr/2024sfpc/) · [2025 세종 (영상)](https://youtu.be/N0jy7OsP4pY)\n";
@@ -1661,6 +1661,46 @@ function sfpc_server_trouble(): string {
   return $dead ? '채점 서버 ' . $dead . '대가 응답하지 않습니다' : '';
 }
 /* ── 지도교사 채팅방 · 새 답변 알림 (12/8) ─────────────────────── */
+/* 지도교사가 팀원에게 그대로 전할 글 (12/18) — "내 팀"의 "팀 정보 복사하기".
+   비밀번호는 서버가 다시 보여 줄 수 없으므로 "(직접 입력)"으로 두고 지도교사가 채워서 보낸다.
+   날짜는 일정 글(운영 > SFPC > 설정)과 회차 일시(준비 · 도전)에서 가져온다. */
+function sfpc_team_share_text(array $t, array $members): string {
+  $wd = ['일', '월', '화', '수', '목', '금', '토'];
+  $day = fn(int $ts) => (int)date('n', $ts) . '/' . (int)date('j', $ts) . '(' . $wd[(int)date('w', $ts)] . ')';
+  $hm  = fn(int $ts) => date('i', $ts) === '00' ? (int)date('G', $ts) . '시' : date('H:i', $ts);
+  $sch = [];
+  foreach (preg_split('/\R/u', (string)sfpc_setting('sfpc_schedule')) as $ln)
+    if (preg_match('/^\s*[-*]?\s*([^:：]{1,12})[:：]\s*(.+)$/u', $ln, $m)) $sch[trim($m[1])] = trim(preg_replace('/\d{4}년\s*/u', '', $m[2]));
+  $teacher = in_array($t['category'], ['teacher', 'preteacher'], true);
+  $mem = implode(' ', array_map(fn($m) => $m['name'] . (!empty($m['grade']) ? '(' . (int)$m['grade'] . '학년)' : ''), $members));
+  $L = ['■ SFPC 참가 정보',
+        ' - 팀 이름: ' . $t['team_name'],
+        ' - 팀원: ' . $mem,
+        ' - ' . ($teacher ? '소속' : '학교') . ': ' . $t['school_name'],
+        ' - 참가 구분: ' . ($t['track'] === 'participant' ? '정식참가자' : '시범참가자'),
+        ' - 팀 ID: ' . sfpc_account_id($t) . ' (팀원 모두 같은 ID로 로그인)',
+        ' - 비밀번호: (직접 입력)',
+        '',
+        '■ SFPC : ON',
+        ' - 참가 주소: ' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'sfpc.kr'))];
+  if (sfpc_kichul_open()) { $L[] = ' - 기출문제'; $L[] = '  · 로그인하면 지금 바로 풀어 볼 수 있습니다'; }
+  $L[] = ' - 공부하기';
+  if (($sch['공부하기'] ?? '') !== '') $L[] = '  · ' . $sch['공부하기'];
+  if ($t['category'] === 'middle' && $t['track'] !== 'participant') $L[] = '  · 공부하기를 수료하면 정식참가자 자격 획득';
+  $ready = array_values(array_filter(sfpc_rounds('ready'), fn($r) => sfpc_round_time($r)['state'] !== 'unset'));
+  $L[] = ' - 준비하기';
+  if ($ready) {
+    $L[] = count($ready) > 1 ? '  · 다음 ' . count($ready) . '번의 준비하기(문제는 같음) 중 1번 이상 꼭 참여' : '  · 꼭 참여';
+    $L[] = '  · ' . implode(', ', array_map(fn($r) => $day(sfpc_round_time($r)['from']) . ' ' . $hm(sfpc_round_time($r)['from']), $ready));
+  } elseif (($sch['준비하기'] ?? '') !== '') $L[] = '  · ' . $sch['준비하기'];
+  $main = sfpc_main_round(); $mc = $main ? sfpc_round_time($main) : ['state' => 'unset'];
+  $L[] = ' - 도전하기';
+  if ($mc['state'] !== 'unset') $L[] = '  · ' . $day($mc['from']) . ' ' . date('H:i', $mc['from']) . ' ~ ' . date('H:i', $mc['to']);
+  elseif (($sch['도전하기'] ?? '') !== '') $L[] = '  · ' . $sch['도전하기'];
+  $place = trim((string)preg_replace('/[(（].*$/u', '', (string)($sch['장소'] ?? '')));
+  $L[] = (int)$t['onsite'] ? '  · 현장 참여' . ($place !== '' ? ' (' . $place . ')' : '') : '  · 온라인 ZOOM으로 참여';
+  return implode("\n", $L);
+}
 function sfpc_chat_url(): string {
   $u = trim((string)sfpc_setting('sfpc_chat_url'));
   return preg_match('#^https://[^\s<>"\']+$#', $u) ? $u : '';

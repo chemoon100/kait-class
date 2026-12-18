@@ -17,6 +17,8 @@ $body  = trim(sfpc_setting('sfpc_about'));
 $state = sfpc_apply_state();
 $host  = sfpc_setting('sfpc_host_region');
 $contact = trim(sfpc_setting('sfpc_contact'));
+/* 지도교사 채팅방 링크는 팀(학생) 계정에게는 보이지 않는다 (12/18) */
+$chatUrl = ($u && ($u['source'] ?? '') === SFPC_ACCOUNT_SOURCE) ? '' : sfpc_chat_url();
 
 /* 일정: 설정의 "대회 일정" 글에서 '이름: 값' 줄을 뽑아 칸으로 그린다. 못 뽑으면 접수 기간만 */
 $steps = [];
@@ -34,7 +36,7 @@ sfpc_css();
 /* 진행 단계 설명 — 일정 칸 아래에 붙인다 */
 $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마감 전까지 고칠 수 있습니다.',
          '공부하기' => '기초 문제를 풀며 준비합니다. 중학생 팀은 수료하면 정식참가자가 됩니다.',
-         '준비하기' => '도전하기와 같은 환경에서 미리 경험해봅니다.',
+         '준비하기' => '도전하기와 같은 환경에서 미리 경험해 봅니다.',
          '도전하기' => '결과는 스코어보드에서 봅니다.'];
 ?>
 <style>
@@ -61,7 +63,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
      <?php if ($poster): ?>
       <figure class="abx-poster">
         <button type="button" id="abxPosterBtn" aria-label="포스터 크게 보기"><img src="<?= asset('sfpc_poster_2026_s.jpg') ?>" width="520" height="736" alt="<?= h(sfpc_setting('sfpc_title')) ?> 포스터 — 일시 2027년 1월 4일~15일, 장소 청주대학교 및 온라인(ZOOM), 신청 2026년 11월 30일~2027년 1월 3일 sfpc.kr"></button>
-        <figcaption><span>&gt; 누르면 확대 !</span><span class="dl"><a href="<?= asset('sfpc_poster_2026.png') ?>" download="2026-SFPC-poster.png">포스터 내려받기</a><?php if (is_file(__DIR__ . '/sfpc_notice_2026.pdf')): ?><a href="<?= asset('sfpc_notice_2026.pdf') ?>" download="KAIT-2026-SFPC-충북-개최-안내.pdf">공문 내려받기</a><?php endif; ?></span><?php if (sfpc_chat_url() !== ''): ?><a class="chat" href="<?= h(sfpc_chat_url()) ?>" target="_blank" rel="noopener">&gt; 지도교사 채팅방 (카카오톡)</a><?php endif; ?></figcaption>
+        <figcaption><span>&gt; 누르면 확대 !</span><span class="dl"><a href="<?= asset('sfpc_poster_2026.png') ?>" download="2026-SFPC-poster.png">포스터 내려받기</a><?php if (is_file(__DIR__ . '/sfpc_notice_2026.pdf')): ?><a href="<?= asset('sfpc_notice_2026.pdf') ?>" download="KAIT-2026-SFPC-충북-개최-안내.pdf">공문 내려받기</a><?php endif; ?></span><?php if ($chatUrl !== ''): ?><a class="chat" href="<?= h($chatUrl) ?>" target="_blank" rel="noopener">&gt; 지도교사 채팅방 (카카오톡)</a><?php endif; ?></figcaption>
       </figure>
       <dialog class="abx-poster-big" id="abxPosterBig" aria-label="포스터">
         <img src="<?= asset('sfpc_poster_2026.jpg') ?>" width="1000" height="1414" alt="" loading="lazy">
@@ -151,7 +153,7 @@ $desc = ['접수' => '지도교사가 가입하고 팀을 신청합니다. 마�
     <?php endif; ?>
 
     <footer class="abx-foot">
-      <p>주최 한국정보교사연합회(KAIT)<?php if ($contact !== ''): ?><br>문의 <a href="mailto:<?= h($contact) ?>"><?= h($contact) ?></a><?php endif; ?><?php if (sfpc_chat_url() !== ''): ?><br><a class="abx-chat" href="<?= h(sfpc_chat_url()) ?>" target="_blank" rel="noopener">&gt; 지도교사 채팅방 (카카오톡)</a><?php endif; ?></p>
+      <p>주최 한국정보교사연합회(KAIT)<?php if ($contact !== ''): ?><br>문의 <a href="mailto:<?= h($contact) ?>"><?= h($contact) ?></a><?php endif; ?><?php if ($chatUrl !== ''): ?><br><a class="abx-chat" href="<?= h($chatUrl) ?>" target="_blank" rel="noopener">&gt; 지도교사 채팅방 (카카오톡)</a><?php endif; ?></p>
       <a class="abx-go" href="sfpc.php">&gt; <?= $state === 'open' ? '참가 신청하기' : ($state === 'before' ? '접수 안내 보기' : '접수 화면 보기') ?></a>
     </footer>
   </div>

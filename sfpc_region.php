@@ -237,7 +237,7 @@ table.rgx-grid .hostmark{margin-left:8px; font-size:10px; color:#140A24; backgro
           <tr data-k="<?= h($r) ?>"><td><?= h($r) ?><?= $r === $host ? '<span class="hostmark">개최지</span>' : '' ?></td>
             <?php foreach ($data[$r] as $c): ?><td class="<?= $c[0] ? '' : 'z' ?>"><?= $cell($c) ?></td><?php endforeach; ?>
             <td class="<?= $rowSum[$r][0] ? '' : 'z' ?>"><?= $cell($rowSum[$r]) ?></td>
-            <?php if (!isset($first[$r])): ?><td class="fs wait">첫 학교를 기다립니다</td>
+            <?php if (!isset($first[$r])): ?><td class="fs wait"><?= $rowSum[$r][0] ? '—' : '첫 학교를 기다립니다' ?></td>
             <?php elseif ($first[$r] === ''): ?><td class="fs wait">확인 중</td>
             <?php else: ?><td class="fs"><?= h($first[$r]) ?></td><?php endif; ?></tr>
         <?php endforeach; ?>
