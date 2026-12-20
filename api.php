@@ -130,12 +130,13 @@ switch ($action) {
       }
     }
 
-    /* 연타 방지 — 마지막 제출로부터 최소 간격 */
-    $last = col("SELECT created_at FROM submissions WHERE user_id = ? ORDER BY id DESC LIMIT 1",
-                [$me['id']]);
+    /* 연타 방지 — 같은 문제를 연달아 내는 것만 막는다 (12/20).
+       팀 계정 하나를 팀원 여럿이 함께 쓰므로, 서로 다른 문제를 내는 데에는 간격을 두지 않는다. */
+    $last = col("SELECT created_at FROM submissions WHERE user_id = ? AND problem_id = ? ORDER BY id DESC LIMIT 1",
+                [$me['id'], $pid]);
     if ($last) {
       $wait = SUBMIT_COOLDOWN - (time() - strtotime((string)$last));
-      if ($wait > 0) jerr($wait . '초 뒤에 다시 제출할 수 있습니다', 429);
+      if ($wait > 0) jerr('이 문제는 ' . $wait . '초 뒤에 다시 제출할 수 있습니다', 429);
     }
 
     $sid = tx(function (PDO $d) use ($me, $pid, $setId, $lang, $src, $b) {

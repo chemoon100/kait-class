@@ -11,7 +11,7 @@
 
 /* ── 채점 설정 ─────────────────────────────────── */
 /* JUDGE0_URL 은 config.php 에서 읽어 lib.php 가 define 한다 */
-const SUBMIT_COOLDOWN = 5;        // 제출 간 최소 간격(초)
+const SUBMIT_COOLDOWN = 10;       // 같은 문제를 다시 낼 때의 최소 간격(초) — 다른 문제에는 간격을 두지 않는다 (12/20)
 const RUN_COOLDOWN    = 3;        // 직접 실행 간 최소 간격(초)
 const RUN_MAX_OUTPUT  = 20000;    // 화면에 돌려줄 출력 길이 상한(자)
 const RUN_MAX_STDIN   = 10000;    // 입력 길이 상한(자)

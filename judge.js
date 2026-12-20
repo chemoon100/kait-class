@@ -139,6 +139,64 @@ async function apiThenReload(action, data, confirmMsg){
   function countKey(e) {
     if (e.key && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) keystrokes++;
   }
+  /* 화면 안에서 복사한 글은 붙여넣을 수 있다 (12/20).
+     이 사이트의 코딩 창과 문제 화면(본문 · 예제)에서 복사 · 잘라내기 한 글의 지문(길이 + 해시)을 브라우저에 적어 두고,
+     붙여넣으려는 글이 그 가운데 하나와 같으면 막지 않는다. 다른 창 · 다른 사이트에서 복사한 글은 적힌 것이 없으므로 막힌다.
+     다른 입력 칸(실행 입력값 · 문의 글 등)에서 복사한 것은 적지 않는다 — 바깥 글을 거기 붙였다가 다시 복사하는 길을 막는다.
+     글 자체는 저장하지 않는다. 공백 · 줄바꿈 차이는 무시한다. */
+  var COPIED_KEY = 'sfpcCopied', COPIED_MAX = 40, COPIED_TTL = 12 * 3600 * 1000;
+  function printOf(s) {
+    s = String(s == null ? '' : s).replace(/\s+/g, '');
+    if (s === '') return '';
+    var h1 = 5381, h2 = 52711;
+    for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) | 0; h2 = ((h2 << 5) + h2 ^ c) | 0; }
+    return s.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+  }
+  function copiedList() {
+    var a = []; try { a = JSON.parse(localStorage.getItem(COPIED_KEY) || '[]'); } catch (e) {}
+    var now = Date.now();
+    return (Array.isArray(a) ? a : []).filter(function (x) { return x && x.p && now - x.t < COPIED_TTL; });
+  }
+  function rememberCopy(text) {
+    var p = printOf(text); if (p === '') return;
+    var a = copiedList().filter(function (x) { return x.p !== p; });
+    a.push({ p: p, t: Date.now() });
+    try { localStorage.setItem(COPIED_KEY, JSON.stringify(a.slice(-COPIED_MAX))); } catch (e) {}
+  }
+  function wasCopiedHere(text) {
+    var p = printOf(text); if (p === '') return false;
+    return copiedList().some(function (x) { return x.p === p; });
+  }
+  function onCopy(e) {
+    var t = e.target, text = '';
+    var inEd = ed && ed.getWrapperElement().contains(t);
+    if (inEd) {
+      text = ed.getSelection();
+      if (text === '') { var cur = ed.getCursor(); text = ed.getLine(cur.line) + '\n'; }   /* 고른 것 없이 복사하면 그 줄 */
+    } else if (t === ta) {
+      text = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    } else {
+      var a = document.activeElement, tag = a && a.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (a && a.isContentEditable)) return;      /* 다른 입력 칸은 적지 않는다 */
+      var sel = window.getSelection ? window.getSelection() : null;
+      text = sel ? String(sel) : '';
+    }
+    rememberCopy(text);
+  }
+  document.addEventListener('copy', onCopy, true);
+  document.addEventListener('cut', onCopy, true);
+  /* 예제의 복사 단추 */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.copybtn') : null;
+    var blk = b ? b.closest('.sblock') : null, pre = blk ? blk.querySelector('pre') : null;
+    if (pre) rememberCopy(pre.textContent);
+  }, true);
+  function pasteGate(e) {
+    var cd = e && (e.clipboardData || window.clipboardData), text = '';
+    try { text = cd ? cd.getData('text') : ''; } catch (x) {}
+    if (e && e.type === 'paste' && wasCopiedHere(text)) return;                             /* 화면 안에서 복사한 글 */
+    blockPaste(e);
+  }
   function blockPaste(e) {
     if (e && e.preventDefault) e.preventDefault();
     if (e) e.codemirrorIgnore = true;
@@ -175,7 +233,7 @@ async function apiThenReload(action, data, confirmMsg){
       ed.on('blur',  function () { frame.classList.remove('focus'); });
     }
     if (noPaste) {
-      ed.on('paste', function (cm, e) { blockPaste(e); });
+      ed.on('paste', function (cm, e) { pasteGate(e); });
       ed.on('drop',  function (cm, e) { blockPaste(e); });
     }
   }
@@ -196,7 +254,7 @@ async function apiThenReload(action, data, confirmMsg){
     }
     ta.addEventListener('keydown', countKey);
     if (noPaste) {
-      ta.addEventListener('paste', blockPaste);
+      ta.addEventListener('paste', pasteGate);
       ta.addEventListener('drop',  blockPaste);
     }
     /* 편집기가 없을 때를 위한 Ctrl+Enter */

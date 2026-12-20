@@ -189,6 +189,7 @@ $site = site_name();
           <a class="lp-edit" href="sfpc_teams.php">접수 확인 · 수정</a>
         <?php endif; ?>
         <?php if (sfpc_about_open()): ?><a class="lp-edit" href="sfpc_about.php">SFPC 안내</a><?php endif; ?>
+        <a class="lp-edit" href="notices.php">공지사항</a>
       </div>
     </div>
 

@@ -306,6 +306,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 
   /* 지도교사 정보 고치기 · 비밀번호 다시 정하기 */
+  /* 팀 계정 비밀번호 안내 메일 (12/20) — 비밀번호를 안 정한 팀의 지도교사에게, 한 번에 10명씩 */
+  if ($act === 'pwneed_mail') {
+    require_once dirname(__DIR__) . '/sfpc_mail.php';
+    $r = sfpc_pwneed_send();
+    sfpc_log(null, null, $me, 'admin', '팀 계정 비밀번호 안내 메일: 보냄 ' . $r['sent'] . ' · 실패 ' . $r['fail'] . ' · 남음 ' . $r['left']);
+    $m = '안내 메일을 ' . $r['sent'] . '명에게 보냈습니다.' . ($r['fail'] ? ' 실패 ' . $r['fail'] . '명 (주소를 확인해 주세요).' : '')
+       . ($r['left'] ? ' 아직 ' . $r['left'] . '명이 남았습니다 — 한 번 더 눌러 주세요.' : '');
+    redirect_with($r['why'] === '' ? $m : '', $r['why'] === '' ? '' : trim(($r['sent'] ? $m . ' ' : '') . $r['why']));
+  }
   if ($act === 'coach_save') {
     $uid = (int)($_POST['uid'] ?? 0);
     $c = one("SELECT c.*, u.login_id, u.role FROM sfpc_coaches c JOIN users u ON u.id = c.user_id WHERE c.user_id = ?", [$uid]);
@@ -948,6 +957,33 @@ sfpc_css('../');
 ?>
   <?php if (!$accOpen): ?>
     <div class="note info">아직 팀 계정을 나눠 주기 전입니다 (설정의 "팀 계정 나눠 주기"가 꺼져 있음). 나눠 준 뒤부터 이 화면에 비밀번호와 로그인 여부가 채워집니다.</div>
+  <?php endif; ?>
+  <?php /* 팀 계정 비밀번호 안내 메일 (12/20) */
+    require_once dirname(__DIR__) . '/sfpc_mail.php';
+    $pwT = sfpc_pwneed_targets(); $pwDue = array_values(array_filter($pwT, fn($c) => $c['due']));
+    if ($accOpen && $pwT): [$pwSub, $pwBody] = sfpc_pwneed_text($pwDue[0] ?? $pwT[0]); ?>
+  <div class="card pad" id="pwneedMail" style="margin-bottom:14px">
+    <h3 style="margin:0 0 6px">비밀번호 안내 메일</h3>
+    <p class="small muted" style="margin:0 0 10px">팀 계정 비밀번호를 아직 정하지 않은 팀의 지도교사 <b><?= count($pwT) ?>명</b> (<?= array_sum(array_map(fn($c) => count($c['teams']), $pwT)) ?>팀) 가운데
+      지금 보낼 차례인 사람은 <b><?= count($pwDue) ?>명</b>입니다. 같은 주소로는 <?= SFPC_PWNEED_GAP_DAYS ?>일 안에 다시 보내지 않고, 한 번 누르면 <?= SFPC_PWNEED_BATCH ?>명까지 보냅니다.
+      오늘 더 보낼 수 있는 메일: <?= sfpc_mail_on() ? sfpc_mail_left() . '통' : '메일 설정 없음' ?></p>
+    <details style="margin-bottom:10px"><summary>받는 사람과 보낼 글 보기</summary>
+      <div class="scrollx" style="border:0; margin-top:8px"><table class="list">
+        <thead><tr><th>지도교사</th><th>이메일</th><th>비밀번호를 안 정한 팀</th><th>마지막으로 보낸 때</th><th>이번에</th></tr></thead><tbody>
+        <?php foreach ($pwT as $c): ?>
+          <tr><td><?= h($c['name']) ?></td><td><?= h($c['email']) ?></td><td><?= h(implode(', ', $c['teams'])) ?></td>
+            <td class="small"><?= $c['sent_at'] !== '' ? h(substr($c['sent_at'], 5, 11)) : '–' ?></td>
+            <td class="small"><?= $c['bad'] ? '<b style="color:#B3261E">보내지 못함 — 주소 확인</b>' . ($c['due'] ? ' (다시 시도)' : '') : ($c['due'] ? '보냄' : '건너뜀 (최근에 보냄)') ?></td></tr>
+        <?php endforeach; ?>
+        </tbody></table></div>
+      <p class="small muted" style="margin:10px 0 4px">제목: <b><?= h($pwSub) ?></b> · 아래는 첫 사람에게 가는 글입니다 (이름과 팀 목록만 사람마다 다릅니다).</p>
+      <pre style="white-space:pre-wrap; font:inherit; font-size:14px; line-height:1.6; margin:0; padding:12px 14px; border:1px solid #D8D4F0; border-radius:10px; background:#FAFAFE"><?= h($pwBody) ?></pre>
+    </details>
+    <form method="post" onsubmit="return confirm('지도교사 <?= min(count($pwDue), SFPC_PWNEED_BATCH) ?>명에게 안내 메일을 보냅니다. 보낼까요?')">
+      <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="pwneed_mail">
+      <button class="btn primary" type="submit"<?= $pwDue && sfpc_mail_on() ? '' : ' disabled' ?>>안내 메일 보내기 (<?= min(count($pwDue), SFPC_PWNEED_BATCH) ?>명)</button>
+    </form>
+  </div>
   <?php endif; ?>
   <div class="statgrid" id="accStats">
     <div class="stat"><div class="k">접수 팀</div><div class="v"><?= $at['all'] ?></div></div>

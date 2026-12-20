@@ -144,6 +144,72 @@ function sfpc_mail_send(string $to, string $subject, string $body, string $kind,
   return $e;
 }
 
+/* ── 팀 계정 비밀번호 안내 메일 (12/20) ──
+   팀 계정을 접수 직후부터 쓰게 바꾸었으나(12/17), 그 전에 접수한 지도교사는 사이트에 다시 들어오지 않으면 모른다.
+   비밀번호를 아직 정하지 않은 팀이 있는 지도교사에게만 한 통씩 보낸다. 운영 > SFPC > 팀 계정에서 운영진이 눌러서 보낸다.
+   · 한 번 누르면 SFPC_PWNEED_BATCH 명까지 (메일 서버가 한 통에 1~2초 걸려, 한꺼번에 보내면 화면이 끊긴다)
+   · 같은 주소로는 SFPC_PWNEED_GAP_DAYS 일 안에 다시 보내지 않는다
+   · 보내지 못한 주소(없는 주소 등)는 한 시간 동안 다시 시도하지 않는다 — 누를 때마다 같은 주소에서 막히지 않게 */
+const SFPC_PWNEED_BATCH = 10;
+const SFPC_PWNEED_GAP_DAYS = 3;
+/* 대상: [['user_id', 'name', 'email', 'teams' => [팀명…], 'sent_at' => 마지막으로 보낸 때 또는 '', 'due' => 지금 보낼 차례인가], …] */
+function sfpc_pwneed_targets(): array {
+  $rows = all("SELECT t.team_name, c.user_id, c.name, c.email FROM sfpc_teams t JOIN sfpc_coaches c ON c.user_id = t.coach_user_id
+               WHERE t.contest = ? AND t.status = 'submitted' AND COALESCE(t.account_pw_at, '') = '' ORDER BY c.name, t.id", [SFPC_CONTEST]);
+  $by = [];
+  foreach ($rows as $r) {
+    $k = (int)$r['user_id'];
+    $by[$k] ??= ['user_id' => $k, 'name' => (string)$r['name'], 'email' => trim((string)$r['email']), 'teams' => []];
+    $by[$k]['teams'][] = (string)$r['team_name'];
+  }
+  $since = date('Y-m-d H:i:s', time() - SFPC_PWNEED_GAP_DAYS * 86400);
+  foreach ($by as &$c) {
+    $c['sent_at'] = (string)col("SELECT MAX(created_at) FROM sfpc_mail_log WHERE kind = 'pwneed' AND ok = 1 AND to_email = ?", [$c['email']]);
+    $failAt = (string)col("SELECT MAX(created_at) FROM sfpc_mail_log WHERE kind = 'pwneed' AND ok = 0 AND to_email = ?", [$c['email']]);
+    $c['bad'] = !filter_var($c['email'], FILTER_VALIDATE_EMAIL) || ($failAt !== '' && $failAt > $c['sent_at']);   /* 주소가 틀렸거나, 마지막 시도가 실패 */
+    $c['due'] = filter_var($c['email'], FILTER_VALIDATE_EMAIL) && ($c['sent_at'] === '' || $c['sent_at'] < $since)
+             && ($failAt === '' || $failAt < date('Y-m-d H:i:s', time() - 3600));
+  }
+  unset($c);
+  return array_values($by);
+}
+/* [제목, 본문] — 운영 화면의 미리 보기와 실제 발송이 같은 글을 쓴다 */
+function sfpc_pwneed_text(array $c): array {
+  $title = sfpc_setting('sfpc_title');
+  $host  = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'sfpc.kr'));
+  $contact = trim(sfpc_setting('sfpc_contact'));
+  $body = $c['name'] . " 선생님, 안녕하세요. " . $title . " 운영진입니다.\n\n"
+        . "SFPC 사이트에서 기출문제(2021~2025)를 풀 수 있게 되어, 팀 계정을 접수 직후부터 바로 쓰실 수 있게 바꾸었습니다.\n"
+        . "아래 팀은 아직 팀 계정 비밀번호가 정해지지 않아 팀원이 로그인할 수 없습니다.\n\n"
+        . implode("\n", array_map(fn($t) => ' - ' . $t, $c['teams'])) . "\n\n"
+        . "[해 주실 일]\n"
+        . "1. https://" . $host . " 에 지도교사 아이디로 로그인합니다.\n"
+        . "2. \"내 팀\" 화면에서 팀마다 \"팀 계정\"의 비밀번호를 정합니다.\n"
+        . "3. 같은 칸의 \"팀 정보 복사하기\"로 안내문을 복사한 뒤, 비밀번호를 적어 학생들에게 전해 주세요.\n\n"
+        . "팀원은 팀 ID와 비밀번호로 로그인해서 기출문제를 풀 수 있습니다. 공부하기 · 준비하기 · 도전하기도 같은 계정으로 참가합니다.\n"
+        . "지도교사 아이디나 비밀번호가 기억나지 않으면 로그인 화면의 \"아이디 · 비밀번호 찾기\"를 이용해 주세요.\n\n"
+        . ($contact !== '' ? "문의: " . $contact . "\n" : '')
+        . "\n" . $title . " 운영진 드림\n";
+  return ['[' . $title . '] 팀 계정 비밀번호를 정해 주세요', $body];
+}
+/* 차례가 된 대상에게 보낸다. 돌려주는 값: ['sent' => n, 'fail' => n, 'left' => 아직 남은 수, 'why' => 멈춘 까닭] */
+function sfpc_pwneed_send(): array {
+  $out = ['sent' => 0, 'fail' => 0, 'left' => 0, 'why' => ''];
+  if (!sfpc_mail_on()) { $out['why'] = '메일 설정이 없어 보낼 수 없습니다.'; return $out; }
+  $due = array_values(array_filter(sfpc_pwneed_targets(), fn($c) => $c['due']));
+  @set_time_limit(120);
+  foreach ($due as $i => $c) {
+    if ($out['sent'] + $out['fail'] >= SFPC_PWNEED_BATCH) { $out['left'] = count($due) - $i; break; }
+    [$sub, $body] = sfpc_pwneed_text($c);
+    $e = sfpc_mail_send($c['email'], $sub, $body, 'pwneed');
+    if ($e === '') $out['sent']++;
+    elseif ($e === 'limit') { $out['why'] = '오늘 보낼 수 있는 메일 수를 다 썼습니다.'; $out['left'] = count($due) - $i; break; }
+    elseif ($e === 'off')   { $out['why'] = '메일 설정이 없어 보낼 수 없습니다.'; $out['left'] = count($due) - $i; break; }
+    else $out['fail']++;
+  }
+  return $out;
+}
+
 /* ── 새 운영 문의 알림 (12/8) — 설정의 "문의 알림 받을 메일"로 한 통씩. 실패해도 문의는 이미 저장되어 있다 ── */
 function sfpc_ask_mailto(): array {
   $out = [];
