@@ -67,9 +67,7 @@ $sfKeep = $sfTall && !$isAssess;
 $sfBoss = '';
 if ($sfTall && $set && (int)$set['id'] === (int)sfpc_setting('sfpc_study_set')) {
   foreach (sfpc_study_problems() as $i => $sp) {
-    if ((int)$sp['id'] === (int)$p['id'] && ($i + 1) % sfpc_boss_every() === 0 && intdiv($i + 1, sfpc_boss_every()) <= sfpc_boss_count()) {
-      $sfBoss = 'sfpc_boss.php?b=' . intdiv($i + 1, sfpc_boss_every());
-    }
+    if ((int)$sp['id'] === (int)$p['id'] && sfpc_boss_after($i) > 0) $sfBoss = 'sfpc_boss.php?b=' . sfpc_boss_after($i);
   }
 }
 

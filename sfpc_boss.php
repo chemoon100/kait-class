@@ -1,8 +1,10 @@
 <?php
 /* ═══════════════════════════════════════════════
-   sfpc_boss.php?b=N — 보스와 연타 대결. 스페이스를 정해진 시간(기본 20초) 동안 누른 횟수를 잰다.
+   sfpc_boss.php?b=N — 보스와의 대결. 보스마다 게임이 다르다 (sfpc_boss_game — 연타 · 카드 정렬 …, 12/21).
 
-   · 보스 하나에 한 판. 순위는 모든 보스의 합 (sfpc_rank.php).
+   · 보스마다 두 번까지 도전하고 더 좋은 기록이 남는다. 기록은 100점 만점의 점수로 바꾸고, 순위는 모든 보스 점수의 합 (sfpc_rank.php).
+   · 카드 정렬은 뒤집은 순서를 서버가 그대로 따라가 보고 점수를 준다 (브라우저가 준 점수는 믿지 않는다).
+   · 아래는 연타의 규칙:
    · 끝났을 때 SFPC_MASH_MIN(5)번 이하면 무효 — 실수로 시작했거나 꺼 버린 판이다. 기록하지 않고 몇 번이든 다시 한다.
      6번 이상이면 그 판이 확정된다 (중간에 창을 닫아도 그때까지 센 것으로 확정).
    · 횟수는 브라우저가 세고 끝에 한 번만 보낸다 — 누르는 동안 서버와 주고받지 않는다.
@@ -16,12 +18,12 @@ $team = sfpc_my_team($u);
 if (!$team && !is_admin($u)) { header('Location: sfpc_study.php'); exit; }
 if (sfpc_setting('sfpc_study_open') !== '1' && !is_admin($u)) { header('Location: sfpc_study.php'); exit; }
 
-$b = (int)($_GET['b'] ?? 0); $total = sfpc_boss_count(); $every = sfpc_boss_every(); $SEC = sfpc_mash_sec();
+$b = (int)($_GET['b'] ?? 0); $total = sfpc_boss_count(); $SEC = sfpc_mash_sec(); $game = sfpc_boss_game($b);
 if ($b < 1 || $b > $total) { header('Location: sfpc_study.php'); exit; }
 [$kind, $bname] = sfpc_boss_kind($b);
 $probIds = array_map('intval', array_column(sfpc_study_problems(), 'id'));
 $nSolved = count(array_intersect($probIds, sfpc_study_solved((int)$u['id'])));
-if (!is_admin($u) && ($nSolved < $b * $every || sfpc_boss_passed((int)$team['id']) < $b - 1)) { header('Location: sfpc_study.php'); exit; }
+if (!is_admin($u) && ($nSolved < sfpc_boss_need($b) || sfpc_boss_passed((int)$team['id']) < $b - 1)) { header('Location: sfpc_study.php'); exit; }
 
 const SFPC_MASH_GRACE = 25;        /* 카운트다운과 통신을 넉넉히 봐준다(초) */
 const SFPC_MASH_MAX_PER_SEC = 30;  /* 터무니없는 숫자가 들어오는 것만 막는다 */
@@ -38,32 +40,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $act = (string)($_POST['act'] ?? '');
   $row = sfpc_mash_rows((int)$team['id'])[$b] ?? null;
   $st  = sfpc_boss_state($row);
+  $tries = $row ? (int)$row['tries'] : 0;
+  $sum = fn() => (int)col("SELECT COALESCE(SUM(score),0) FROM sfpc_mash WHERE contest = ? AND team_id = ? AND round = 1 AND skip = 0 AND removed_at = '' AND ended_at <> ''", [SFPC_CONTEST, $team['id']]);
+  /* 한 판을 기록한다 — 도전 횟수를 하나 쓰고, 처음이거나 더 좋은 점수일 때만 기록을 바꾼다 */
+  $record = function (int $score, int $cnt, string $detail) use ($row, $st, $tries, $sum, $after): array {
+    $better = $st !== 'done' || $score > (int)$row['score'] || $row['removed_at'] !== '';
+    if ($better) db()->prepare("UPDATE sfpc_mash SET cnt = ?, score = ?, detail = ?, tries = ?, ended_at = ?, skip = 0, removed_at = '', cur_at = '' WHERE id = ?")
+                     ->execute([$cnt, $score, $detail, $tries + 1, $st === 'done' && $row['removed_at'] === '' ? $row['ended_at'] : now(), $row['id']]);
+    else db()->prepare("UPDATE sfpc_mash SET tries = ?, cur_at = '' WHERE id = ?")->execute([$tries + 1, $row['id']]);
+    return ['ok' => true, 'score' => $score, 'best' => $better ? $score : (int)$row['score'], 'bestCnt' => $better ? $cnt : (int)$row['cnt'], 'better' => $better,
+            'left' => max(0, SFPC_BOSS_TRIES - $tries - 1), 'total' => $sum(), 'next' => $after()];
+  };
   if ($act === 'start') {
-    if ($st === 'done') jout(['ok' => false, 'error' => '이 보스와는 이미 싸웠습니다.']);
-    if ($row) db()->prepare("UPDATE sfpc_mash SET cnt = 0, started_at = ?, ended_at = '' WHERE id = ?")->execute([now(), $row['id']]);
+    if ($st === 'done' && $tries >= SFPC_BOSS_TRIES) jout(['ok' => false, 'error' => '이 보스와는 ' . SFPC_BOSS_TRIES . '번 모두 싸웠습니다.']);
+    if ($row) db()->prepare("UPDATE sfpc_mash SET cur_at = ? WHERE id = ?")->execute([now(), $row['id']]);
     else {
-      try { db()->prepare("INSERT INTO sfpc_mash(contest, team_id, boss, round, cnt, started_at) VALUES(?,?,?,1,0,?)")->execute([SFPC_CONTEST, $team['id'], $b, now()]); }
+      try { db()->prepare("INSERT INTO sfpc_mash(contest, team_id, boss, round, cnt, started_at, cur_at) VALUES(?,?,?,1,0,?,?)")->execute([SFPC_CONTEST, $team['id'], $b, now(), now()]); }
       catch (Throwable $e) { jout(['ok' => false, 'error' => '다른 화면에서 이미 시작했습니다. 새로 고친 뒤 다시 해 주세요.']); }
     }
     $id = $row ? (int)$row['id'] : (int)db()->lastInsertId();
-    jout(['ok' => true, 'id' => $id, 'sec' => $SEC]);
+    jout(['ok' => true, 'id' => $id, 'sec' => $SEC] + ($game === 'cards' ? ['cards' => sfpc_cards_start($b)] : []));
   }
   if ($act === 'finish') {
-    if (!$row || (int)$row['id'] !== (int)($_POST['id'] ?? 0) || $row['ended_at'] !== '') jout(['ok' => false, 'error' => '이미 끝난 판입니다.']);
-    $el  = time() - strtotime($row['started_at']);
+    if (!$row || (int)$row['id'] !== (int)($_POST['id'] ?? 0) || $row['cur_at'] === '') jout(['ok' => false, 'error' => '이미 끝난 판입니다.']);
+    if ($game === 'cards') {
+      $start = sfpc_cards_start($b); $moves = json_decode((string)($_POST['moves'] ?? ''), true);
+      $n = is_array($moves) ? sfpc_cards_replay($start, $moves) : -1;
+      if ($n < 0) jout(['ok' => false, 'error' => '아직 순서대로 놓이지 않았습니다. 화면을 새로 고친 뒤 다시 해 주세요.']);
+      $min = sfpc_cards_min($start);
+      jout($record(sfpc_cards_score($n, $min), $n, '뒤집기 ' . $n . '번 (가장 적게 ' . $min . '번)') + ['cnt' => $n, 'over' => $n - $min]);
+    }
+    $el  = time() - strtotime($row['cur_at']);
     $cnt = max(0, min((int)($_POST['cnt'] ?? 0), $SEC * SFPC_MASH_MAX_PER_SEC));
     if ($el > $SEC + SFPC_MASH_GRACE + 30) $cnt = 0;
-    if ($cnt <= SFPC_MASH_MIN) {                    /* 무효 — 넘어간 보스였으면 넘어간 채로, 아니면 아직 안 한 채로 둔다 */
-      if ($st === 'skip') db()->prepare("UPDATE sfpc_mash SET cnt = 0, ended_at = started_at WHERE id = ?")->execute([$row['id']]);
+    if ($cnt <= SFPC_MASH_MIN) {                    /* 무효 — 도전 횟수를 쓰지 않는다. 전의 기록 · 넘어간 상태도 그대로 */
+      db()->prepare("UPDATE sfpc_mash SET cur_at = '' WHERE id = ?")->execute([$row['id']]);
       jout(['ok' => true, 'void' => true, 'cnt' => $cnt, 'min' => SFPC_MASH_MIN]);
     }
-    db()->prepare("UPDATE sfpc_mash SET cnt = ?, ended_at = ?, skip = 0, removed_at = '' WHERE id = ?")->execute([$cnt, now(), $row['id']]);
-    $sum = (int)col("SELECT COALESCE(SUM(cnt),0) FROM sfpc_mash WHERE contest = ? AND team_id = ? AND round = 1 AND skip = 0 AND removed_at = '' AND ended_at <> ''", [SFPC_CONTEST, $team['id']]);
-    jout(['ok' => true, 'cnt' => $cnt, 'total' => $sum, 'next' => $after()]);
+    jout($record(sfpc_mash_score($cnt), $cnt, '연타 ' . $cnt . '회') + ['cnt' => $cnt]);
   }
   if ($act === 'skip') {
     if ($st === 'done') jout(['ok' => false, 'error' => '이미 기록이 있는 보스입니다.']);
-    if ($row) db()->prepare("UPDATE sfpc_mash SET skip = 1, cnt = 0, ended_at = ? WHERE id = ?")->execute([now(), $row['id']]);
+    if ($row) db()->prepare("UPDATE sfpc_mash SET skip = 1, cnt = 0, score = 0, cur_at = '', ended_at = ? WHERE id = ?")->execute([now(), $row['id']]);
     else db()->prepare("INSERT INTO sfpc_mash(contest, team_id, boss, round, cnt, started_at, ended_at, skip) VALUES(?,?,?,1,0,?,?,1)")->execute([SFPC_CONTEST, $team['id'], $b, now(), now()]);
     jout(['ok' => true, 'next' => $after()]);
   }
@@ -73,7 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $row  = $team ? (sfpc_mash_rows((int)$team['id'])[$b] ?? null) : null;
 $st   = sfpc_boss_state($row);
 $mine = $st === 'done' ? ($row['removed_at'] === '' ? (int)$row['cnt'] : 0) : null;
-$sumAll = $team ? (int)col("SELECT COALESCE(SUM(cnt),0) FROM sfpc_mash WHERE contest = ? AND team_id = ? AND round = 1 AND skip = 0 AND removed_at = '' AND ended_at <> ''", [SFPC_CONTEST, $team['id']]) : 0;
+$mineScore = $st === 'done' && $row['removed_at'] === '' ? (int)$row['score'] : null;
+$left = $st === 'done' ? max(0, SFPC_BOSS_TRIES - (int)$row['tries']) : SFPC_BOSS_TRIES;
+$sumAll = $team ? (int)col("SELECT COALESCE(SUM(score),0) FROM sfpc_mash WHERE contest = ? AND team_id = ? AND round = 1 AND skip = 0 AND removed_at = '' AND ended_at <> ''", [SFPC_CONTEST, $team['id']]) : 0;
 $char = $team ? sfpc_char_of($team) : sfpc_char_default((int)$u['id']);
 $nextUrl = $after();
 
@@ -84,23 +104,140 @@ sfpc_css();
   <div class="sfpc-arena-h">
     <span class="tag">WORLD <?= $b ?> BOSS</span>
     <h1><?= h($bname) ?></h1>
-    <p>스페이스를 <?= $SEC ?>초 동안 최대한 많이 누르세요. 한 판뿐입니다. 꾹 누르고 있는 것은 세지 않습니다.</p>
+    <?php if ($game === 'cards'): ?>
+    <p>카드를 작은 수부터 차례로 놓으세요. <b>이어진 카드 몇 장을 골라 통째로 뒤집을 수 있습니다.</b> 적게 뒤집을수록 점수가 높습니다. 두 번까지 도전하고 더 좋은 기록이 남습니다.</p>
+    <?php else: ?>
+    <p>스페이스를 <?= $SEC ?>초 동안 최대한 많이 누르세요. 두 번까지 도전하고 더 좋은 기록이 남습니다. 꾹 누르고 있는 것은 세지 않습니다.</p>
+    <?php endif; ?>
   </div>
+  <?php if ($game === 'cards'): ?>
+  <canvas id="ar" width="1000" height="230" role="img" aria-label="보스와 우리 팀 캐릭터가 마주 선 모습"></canvas>
+  <div class="sfpc-cards" id="cdBox" aria-label="카드 일곱 장. 방향키로 옮기고 스페이스로 고릅니다.">
+    <div class="row" id="cdRow"></div>
+    <p class="how">← → 로 옮기고 <kbd>스페이스</kbd>로 <b>첫 카드</b>를 고른 뒤, 다시 옮겨 <b>끝 카드</b>를 고르면 그 사이가 뒤집힙니다. 카드를 눌러도 됩니다. <kbd>Esc</kbd> 고르기 취소</p>
+  </div>
+  <?php else: ?>
   <canvas id="ar" width="1000" height="420" role="img" aria-label="보스와 우리 팀 캐릭터가 마주 선 모습"></canvas>
+  <?php endif; ?>
   <div class="sfpc-arena-ui">
-    <div class="score"><span>이 보스 <b id="r1"><?= $mine === null ? '–' : $mine ?></b></span><span class="sum">우리 팀 합계 <b id="rs"><?= $sumAll ?></b></span></div>
+    <div class="score"><span>이 보스 <b id="r1"><?= $mineScore === null ? '–' : $mineScore ?></b>점<small id="r1d"><?= $mine === null ? '' : ' (' . ($game === 'cards' ? '뒤집기 ' . $mine . '번' : $mine . '회') . ')' ?></small></span><span class="sum">우리 팀 합계 <b id="rs"><?= $sumAll ?></b>점</span></div>
     <button type="button" class="big" id="arBtn"></button>
+    <?php if ($team): ?><button type="button" class="again" id="arAgain" hidden></button><?php endif; ?>
     <p class="msg" id="arMsg" aria-live="polite"><?= $st === 'skip' ? '넘어간 보스입니다 (0점). 지금 도전하면 기록이 남습니다.' : '' ?></p>
-    <p class="links"><a href="sfpc_study.php">← 지도로</a><a href="sfpc_rank.php">연타 순위 보기</a>
+    <p class="links"><a href="sfpc_study.php">← 지도로</a><a href="sfpc_rank.php">보스 순위 보기</a>
       <?php if ($team && $st === ''): ?><button type="button" class="skip" id="arSkip">넘어가기 (0점)</button><?php endif; ?></p>
   </div>
 </div>
 <script src="<?= asset('sfpc_char.js') ?>"></script>
 <script src="<?= asset('sfpc_boss.js') ?>"></script>
+<?php if ($game === 'cards'): ?>
 <script>
 (function () {
   'use strict';
-  var KIND = <?= json_encode($kind) ?>, ME = <?= json_encode($char) ?>, SEC = <?= (int)$SEC ?>, DONE = <?= $st === 'done' ? 'true' : 'false' ?>, TEAM = <?= $team ? 'true' : 'false' ?>, NEXT = <?= json_encode($nextUrl) ?>;
+  var KIND = <?= json_encode($kind) ?>, ME = <?= json_encode($char) ?>, DONE = <?= $st === 'done' ? 'true' : 'false' ?>, TEAM = <?= $team ? 'true' : 'false' ?>, NEXT = <?= json_encode($nextUrl) ?>, LEFT = <?= (int)$left ?>;
+  var PREVIEW = <?= $team ? 'null' : json_encode(['cards' => sfpc_cards_start($b), 'min' => sfpc_cards_min(sfpc_cards_start($b))]) ?>;   /* 운영진 연습: 서버를 거치지 않는다 */
+  var CSRF = document.createElement('div'); CSRF.innerHTML = <?= json_encode(sfpc_csrf_field()) ?>; var tokIn = CSRF.querySelector('input');
+  var cv = document.getElementById('ar'), g = cv.getContext('2d'), btn = document.getElementById('arBtn'), again = document.getElementById('arAgain'), msg = document.getElementById('arMsg'), skip = document.getElementById('arSkip'), rowEl = document.getElementById('cdRow');
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var state = 'idle', cards = [], moves = [], cur = 0, anchor = -1, id = 0, tk = 0, hit = 0, lunge = 0, down = false, flipAt = [-1, -1, 0];
+
+  function post(data) {
+    var fd = new FormData(); fd.append(tokIn.name, tokIn.value); for (var k in data) fd.append(k, data[k]);
+    return fetch(location.href, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+  }
+  function sorted() { for (var i = 1; i < cards.length; i++) if (cards[i - 1] > cards[i]) return false; return cards.length > 0; }
+  function render() {
+    rowEl.innerHTML = '';
+    cards.forEach(function (v, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = v;
+      var lo = anchor < 0 ? -1 : Math.min(anchor, cur), hi = anchor < 0 ? -1 : Math.max(anchor, cur);
+      b.className = 'cd' + (i === cur && state === 'play' ? ' cur' : '') + (i === anchor ? ' anc' : '') + (i >= lo && i <= hi && anchor >= 0 ? ' sel' : '')
+                  + (flipAt[2] > 0 && i >= flipAt[0] && i <= flipAt[1] ? ' flip' : '') + (state !== 'play' ? ' off' : '');
+      b.setAttribute('aria-label', (i + 1) + '번째 카드, 숫자 ' + v);
+      b.addEventListener('click', function () { if (state === 'play') { cur = i; pick(); } });
+      rowEl.appendChild(b);
+    });
+  }
+  function label() {
+    if (state === 'idle') {
+      btn.disabled = false;
+      btn.textContent = !TEAM ? '운영진 연습 시작 (스페이스) · 기록 없음' : (DONE ? (NEXT === 'sfpc_grad.php' ? '수료 축하 보러 가기 →' : '지도로 돌아가기 →') : '시작 (스페이스)');
+      btn.classList.toggle('go', TEAM && DONE);
+    }
+    if (state === 'play') { btn.disabled = true; btn.textContent = '뒤집은 횟수 ' + moves.length + '번'; btn.classList.remove('go'); }
+    if (again) { again.hidden = !(state === 'idle' && DONE && LEFT > 0); again.textContent = '한 번 더 도전 (남은 기회 ' + LEFT + '번)'; }
+    if (skip) skip.hidden = state !== 'idle' || DONE;
+  }
+  function begin(list) { cards = list.slice(); moves = []; cur = 0; anchor = -1; down = false; state = 'play'; msg.textContent = '첫 카드를 고르세요.'; label(); render(); }
+  function start(force) {
+    if (state !== 'idle') return;
+    if (!TEAM) { begin(PREVIEW.cards); return; }
+    if (DONE && !force) { location.href = NEXT; return; }
+    btn.disabled = true; msg.textContent = '';
+    post({ act: 'start' }).then(function (j) {
+      if (!j.ok) { msg.textContent = j.error; label(); return; }
+      id = j.id; begin(j.cards);
+    }).catch(function () { msg.textContent = '서버에 닿지 못했습니다. 다시 눌러 주세요.'; label(); });
+  }
+  function pick() {
+    if (state !== 'play') return;
+    if (anchor < 0) { anchor = cur; msg.textContent = '끝 카드를 고르세요. (같은 카드를 다시 고르면 취소)'; render(); return; }
+    if (anchor === cur) { anchor = -1; msg.textContent = '첫 카드를 고르세요.'; render(); return; }
+    var lo = Math.min(anchor, cur), hi = Math.max(anchor, cur);
+    var part = cards.slice(lo, hi + 1).reverse(); for (var k = 0; k < part.length; k++) cards[lo + k] = part[k];
+    moves.push([lo, hi]); anchor = -1; flipAt = [lo, hi, 1]; hit = 1; lunge = 1;
+    msg.textContent = '첫 카드를 고르세요.'; label(); render();
+    setTimeout(function () { flipAt[2] = 0; render(); }, 260);
+    if (sorted()) finish();
+  }
+  function finish() {
+    down = true;
+    if (!TEAM) { state = 'idle'; msg.textContent = moves.length + '번 뒤집었습니다. 가장 적게는 ' + PREVIEW.min + '번입니다. (운영진 연습 — 기록에 남지 않습니다)'; label(); render(); return; }
+    state = 'sending'; btn.disabled = true; btn.textContent = '기록하는 중…'; render();
+    post({ act: 'finish', id: id, moves: JSON.stringify(moves) }).then(function (j) {
+      state = 'idle';
+      if (!j.ok) { msg.textContent = j.error; label(); return; }
+      DONE = true; NEXT = j.next; LEFT = j.left;
+      document.getElementById('r1').textContent = j.best; document.getElementById('r1d').textContent = ' (뒤집기 ' + j.bestCnt + '번)'; document.getElementById('rs').textContent = j.total;
+      msg.textContent = j.cnt + '번 뒤집어 ' + j.score + '점! ' + (j.over === 0 ? '가장 적은 횟수입니다. 완벽합니다!' : '가장 적은 횟수보다 ' + j.over + '번 더 뒤집었습니다.')
+                      + (j.better ? '' : ' (전의 기록 ' + j.best + '점이 더 좋아 그대로 둡니다)') + (j.left > 0 && j.over > 0 ? ' 한 번 더 도전할 수 있습니다.' : '');
+      label(); render(); btn.focus();
+    }).catch(function () { state = 'play'; msg.textContent = '기록을 보내지 못했습니다. 다시 보내는 중…'; setTimeout(finish, 1500); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (state === 'idle') { if (!DONE || !TEAM) start(false); } else pick(); return; }
+    if (state !== 'play') return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); cur = Math.max(0, cur - 1); render(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); cur = Math.min(cards.length - 1, cur + 1); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(); }
+    else if (e.key === 'Escape') { anchor = -1; msg.textContent = '첫 카드를 고르세요.'; render(); }
+  });
+  btn.addEventListener('click', function () { if (state === 'idle') start(false); });
+  if (again) again.addEventListener('click', function () { if (state === 'idle') start(true); });
+  if (skip) skip.addEventListener('click', function () {
+    if (state !== 'idle' || !confirm('이 보스를 넘어갈까요?\n이 보스의 기록은 0점이 됩니다. 나중에 지도에서 돌아와 도전할 수 있습니다.')) return;
+    post({ act: 'skip' }).then(function (j) { if (j.ok) location.href = j.next; else msg.textContent = j.error; });
+  });
+  function frame() {
+    tk++; g.clearRect(0, 0, 1000, 230);
+    g.fillStyle = '#26215C'; g.fillRect(0, 222, 1000, 4);
+    var bob = still || down ? 0 : Math.round(Math.sin(tk / 18) * 4);
+    SfpcBoss.draw(g, KIND, 660, 20 + bob + (down ? 18 : 0), 13, tk, { hit: hit, down: down });
+    SfpcChar.draw(g, ME, 250 + Math.round(lunge * 40), 116 - Math.round(lunge * 8), 6, 1, tk);
+    hit = Math.max(0, hit - .12); lunge = Math.max(0, lunge - .2);
+    if (!document.hidden) requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) requestAnimationFrame(frame); });
+  cards = PREVIEW ? PREVIEW.cards.slice() : <?= json_encode(sfpc_cards_start($b)) ?>;   /* 시작 전에도 섞인 모습을 보여 준다 */
+  label(); render(); requestAnimationFrame(frame);
+})();
+</script>
+<?php else: ?>
+<script>
+(function () {
+  'use strict';
+  var KIND = <?= json_encode($kind) ?>, ME = <?= json_encode($char) ?>, SEC = <?= (int)$SEC ?>, DONE = <?= $st === 'done' ? 'true' : 'false' ?>, TEAM = <?= $team ? 'true' : 'false' ?>, NEXT = <?= json_encode($nextUrl) ?>, LEFT = <?= (int)$left ?>;
+  var again = document.getElementById('arAgain');
   var CSRF = document.createElement('div'); CSRF.innerHTML = <?= json_encode(sfpc_csrf_field()) ?>; var tokIn = CSRF.querySelector('input');
   var cv = document.getElementById('ar'), g = cv.getContext('2d'), btn = document.getElementById('arBtn'), msg = document.getElementById('arMsg'), skip = document.getElementById('arSkip');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,14 +251,15 @@ sfpc_css();
     if (state === 'idle') { btn.disabled = false; btn.textContent = !TEAM ? '운영진 연습 시작 (스페이스) · 기록 없음' : (DONE ? (NEXT === 'sfpc_grad.php' ? '수료 축하 보러 가기 →' : '지도로 돌아가기 →') : '시작 (스페이스)'); btn.classList.toggle('go', DONE); }
     if (state === 'count') { btn.disabled = true; btn.textContent = '준비…'; }
     if (state === 'play') { btn.disabled = false; btn.textContent = '여기를 두드려도 됩니다 (스페이스)'; }
+    if (again) { again.hidden = !(state === 'idle' && DONE && LEFT > 0); again.textContent = '한 번 더 도전 (남은 기회 ' + LEFT + '번)'; }
     if (skip) skip.hidden = state !== 'idle' || DONE;
   }
-  function start() {
+  function start(force) {
     if (state !== 'idle') return;
     if (!TEAM) {   /* 운영진 연습: 서버를 거치지 않는다 — 기록도 순위도 없다. 몇 번이든 다시 할 수 있다 */
       cnt = 0; down = false; msg.textContent = ''; state = 'count'; cdAt = performance.now(); label(); return;
     }
-    if (DONE) { location.href = NEXT; return; }
+    if (DONE && !force) { location.href = NEXT; return; }
     btn.disabled = true; msg.textContent = '';
     post({ act: 'start' }).then(function (j) {
       if (!j.ok) { msg.textContent = j.error; label(); return; }
@@ -138,9 +276,10 @@ sfpc_css();
       state = 'idle';
       if (!j.ok) { msg.textContent = j.error; label(); return; }
       if (j.void) { cnt = 0; msg.textContent = j.min + '번 이하는 기록하지 않습니다. 다시 도전하세요!'; label(); return; }
-      DONE = true; NEXT = j.next; down = j.cnt >= TARGET;   /* 체력을 다 깎았을 때만 쓰러진다 — 못 깎아도 다음으로는 넘어간다 */
-      document.getElementById('r1').textContent = j.cnt; document.getElementById('rs').textContent = j.total;
-      msg.textContent = j.cnt + '회! ' + (j.cnt >= TARGET ? '보스를 물리쳤습니다.' : '시간 종료 — 보스가 버텼지만 길은 열렸습니다. (' + TARGET + '회면 쓰러집니다)') + ' 우리 팀 합계는 ' + j.total + '회입니다.';
+      DONE = true; NEXT = j.next; LEFT = j.left; down = j.cnt >= TARGET;   /* 체력을 다 깎았을 때만 쓰러진다 — 못 깎아도 다음으로는 넘어간다 */
+      document.getElementById('r1').textContent = j.best; document.getElementById('r1d').textContent = ' (' + j.bestCnt + '회)'; document.getElementById('rs').textContent = j.total;
+      msg.textContent = j.cnt + '회 · ' + j.score + '점! ' + (j.cnt >= TARGET ? '보스를 물리쳤습니다.' : '시간 종료 — 보스가 버텼지만 길은 열렸습니다. (' + TARGET + '회면 100점)')
+                      + (j.better ? '' : ' 전의 기록 ' + j.best + '점이 더 좋아 그대로 둡니다.') + ' 우리 팀 합계는 ' + j.total + '점입니다.';
       label(); btn.focus();
     }).catch(function () { state = 'play'; msg.textContent = '기록을 보내지 못했습니다. 다시 보내는 중…'; setTimeout(function () { finish(false); }, 1500); });
   }
@@ -153,10 +292,11 @@ sfpc_css();
   document.addEventListener('keydown', function (e) {
     if (e.code !== 'Space' && e.key !== ' ') return;
     e.preventDefault(); if (e.repeat) return;                    /* 꾹 누르기는 세지 않는다 */
-    if (state === 'idle') { if (!DONE || !TEAM) start(); } else tap();    /* 끝난 뒤의 스페이스로 화면이 넘어가 버리지 않게, 이동은 버튼으로만 */
+    if (state === 'idle') { if (!DONE || !TEAM) start(false); } else tap();    /* 끝난 뒤의 스페이스로 화면이 넘어가 버리지 않게, 이동은 버튼으로만 */
   });
   btn.addEventListener('pointerdown', function (e) { if (state === 'play') { e.preventDefault(); tap(); } });
-  btn.addEventListener('click', function () { if (state === 'idle') start(); });
+  btn.addEventListener('click', function () { if (state === 'idle') start(false); });
+  if (again) again.addEventListener('click', function () { if (state === 'idle') start(true); });
   btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && state === 'idle' && DONE) location.href = NEXT; });
   if (skip) skip.addEventListener('click', function () {
     if (state !== 'idle' || !confirm('이 보스를 넘어갈까요?\n이 보스의 기록은 0점이 됩니다. 나중에 지도에서 돌아와 도전할 수 있습니다.')) return;
@@ -191,4 +331,5 @@ sfpc_css();
   label(); requestAnimationFrame(frame);
 })();
 </script>
+<?php endif; ?>
 <?php page_foot();

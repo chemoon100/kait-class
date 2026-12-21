@@ -19,9 +19,9 @@ $open = sfpc_setting('sfpc_study_open') === '1' || (is_admin($u) && sfpc_preview
 
 /* 방금 수료했으면 축하 화면으로 — 다만 싸울 보스가 남아 있으면 보스가 먼저다 (보스를 끝내면 그 화면에서 축하로 간다) */
 if ($open && $team && sfpc_study_check($team) && (int)($_SESSION['sfpc_grad'] ?? 0) === (int)$team['id']) {
-  $ev = sfpc_boss_every(); $ps = sfpc_boss_passed((int)$team['id']);
+  $ps = sfpc_boss_passed((int)$team['id']);
   $ns = count(array_intersect(array_map('intval', array_column(sfpc_study_problems(), 'id')), sfpc_study_solved((int)$u['id'])));
-  if (!($ps < sfpc_boss_count() && $ns >= ($ps + 1) * $ev)) { header('Location: sfpc_grad.php'); exit; }
+  if (!($ps < sfpc_boss_count() && $ns >= sfpc_boss_need($ps + 1))) { header('Location: sfpc_grad.php'); exit; }
 }
 
 page_head(['title' => '공부하기', 'root' => '', 'user' => $u, 'nav' => 'sfpc_study']);
@@ -73,7 +73,7 @@ if (($_GET['view'] ?? '') === 'list'): ?>
   <?php else: ?>
     <ol class="sfpc-st-list">
       <?php foreach ($probs as $i => $p): $ok = in_array((int)$p['id'], $solved, true); $off = in_array((int)$p['id'], $skip, true);
-        $lock = min(intdiv($i, $every), sfpc_boss_count()) > $passed; ?>
+        $lock = sfpc_world_of($i) > $passed; ?>
         <li class="<?= $ok ? 'ok' : '' ?><?= $lock ? ' lock' : '' ?>">
           <a href="<?= $lock ? 'sfpc_study.php' : 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . (int)$set['id'] ?>">
             <span class="no"><?= $i + 1 ?></span>
@@ -91,15 +91,16 @@ if (($_GET['view'] ?? '') === 'list'): ?>
 $nodes = []; $bossNo = 0; $nBoss = sfpc_boss_count();
 foreach ($probs as $i => $p) {
   $nodes[] = ['t' => 'p', 'n' => $i + 1, 'title' => $p['title'], 'ok' => in_array((int)$p['id'], $solved, true),
-              'lock' => min(intdiv($i, $every), $nBoss) > $passed,
+              'lock' => sfpc_world_of($i) > $passed, 'w' => sfpc_world_of($i),
               'href' => 'problem.php?no=' . (int)$p['prob_no'] . '&set=' . (int)$set['id']];
-  if (($i + 1) % $every === 0) {
-    $bossNo++; [$kind, $name] = sfpc_boss_kind($bossNo);
+  if (sfpc_boss_after($i) > 0) {
+    $bossNo = sfpc_boss_after($i); [$kind, $name] = sfpc_boss_kind($bossNo); $game = sfpc_boss_game($bossNo);
     $r = $mash[$bossNo] ?? null; $st = $team ? sfpc_boss_state($r) : '';
-    $nodes[] = ['t' => 'b', 'n' => $bossNo, 'kind' => $kind, 'name' => $name,
-                'open' => !$team || ($nSolved >= $bossNo * $every && $passed >= $bossNo - 1),   /* 운영진 미리 보기는 모두 열려 있다 */
-                'needMore' => max(0, $bossNo * $every - $nSolved), 'st' => $st,
-                'cnt' => ($st === 'done' && $r['removed_at'] === '') ? (int)$r['cnt'] : 0, 'href' => 'sfpc_boss.php?b=' . $bossNo];
+    $nodes[] = ['t' => 'b', 'n' => $bossNo, 'kind' => $kind, 'name' => $name, 'w' => $bossNo - 1, 'game' => SFPC_GAMES[$game],
+                'open' => !$team || ($nSolved >= sfpc_boss_need($bossNo) && $passed >= $bossNo - 1),   /* 운영진 미리 보기는 모두 열려 있다 */
+                'needMore' => max(0, sfpc_boss_need($bossNo) - $nSolved), 'st' => $st,
+                'cnt' => ($st === 'done' && $r['removed_at'] === '') ? (int)$r['score'] : 0,
+                'left' => $st === 'done' ? max(0, SFPC_BOSS_TRIES - (int)$r['tries']) : SFPC_BOSS_TRIES, 'href' => 'sfpc_boss.php?b=' . $bossNo];
   }
 }
 ?>
@@ -138,17 +139,23 @@ foreach ($probs as $i => $p) {
   'use strict';
   var NODES = <?= json_encode($nodes, JSON_UNESCAPED_UNICODE) ?>, EVERY = <?= (int)$every ?>, ME = <?= json_encode($char) ?>, KEY = 'sfpc_study_pos_<?= (int)$set['id'] ?>_<?= (int)$u['id'] ?>';
   var cv = document.getElementById('wm'), g = cv.getContext('2d');
-  var W = 1100, BAND = 200, TOP = 86, PER = EVERY + 1, bands = Math.ceil(NODES.length / PER), H = TOP + bands * BAND + 30;
+  /* 월드(띠)마다 칸 수가 다를 수 있다 — 보스 자리를 직접 정하면 파트 길이대로 나뉜다 (12/21) */
+  var W = 1100, BAND = 200, TOP = 86, inW = [], bands = 0;
+  NODES.forEach(function (n) { n.band = n.w; n.col = inW[n.w] = (inW[n.w] || 0); inW[n.w]++; bands = Math.max(bands, n.w + 1); });
+  var H = TOP + bands * BAND + 30;
   cv.width = W; cv.height = H;
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* 칸의 자리 — 줄마다 방향을 바꿔 가며(지그재그) 놓는다 */
-  var gap = Math.min(150, (W - 220) / Math.max(1, PER - 1));
-  NODES.forEach(function (n, i) {
-    var b = Math.floor(i / PER), c = i % PER, inBand = Math.min(PER, NODES.length - b * PER);
-    var x0 = (W - gap * (PER - 1)) / 2;
-    n.x = b % 2 === 0 ? x0 + c * gap : x0 + (PER - 1 - c) * gap; n.y = TOP + b * BAND + 96; n.band = b;
-  });
+  /* 칸의 자리 — 띠마다 방향을 바꿔 가며(지그재그) 놓는다. 띠는 앞 띠가 끝난 자리 바로 아래에서 시작한다 (칸 수가 달라도 길이 곧게 이어지게) */
+  var PERMAX = Math.max.apply(null, inW.concat([2])), gap = Math.min(150, (W - 220) / Math.max(1, PERMAX - 1));
+  var XMIN = (W - gap * (PERMAX - 1)) / 2, XMAX = XMIN + gap * (PERMAX - 1), startX = [], endX = XMIN;
+  for (var bb = 0; bb < bands; bb++) {
+    var dirB = bb % 2 === 0 ? 1 : -1, len = gap * ((inW[bb] || 1) - 1), sx = bb === 0 ? XMIN : endX, ex = sx + dirB * len;
+    if (ex > XMAX) { sx -= ex - XMAX; ex = XMAX; } if (ex < XMIN) { sx += XMIN - ex; ex = XMIN; }
+    startX[bb] = sx; endX = ex;
+  }
+  NODES.forEach(function (n) { n.x = startX[n.band] + (n.band % 2 === 0 ? 1 : -1) * n.col * gap; n.y = TOP + n.band * BAND + 96; });
 
   /* 관문 — 아직 지나지 않은 첫 보스까지만 갈 수 있다 */
   var MAX = NODES.length - 1, CALL = -1, PREVIEW = <?= $team ? 'false' : 'true' ?>;
@@ -168,9 +175,9 @@ foreach ($probs as $i => $p) {
     var n = NODES[cur];
     if (n.t === 'p') { tEl.textContent = n.n + '번 · ' + n.title; sEl.textContent = n.ok ? '맞혔습니다' : '아직 풀지 않았습니다'; goEl.textContent = n.ok ? '다시 보기 →' : '문제 풀기 →'; goEl.href = n.href; goEl.className = 'go'; }
     else if (!n.open) { tEl.textContent = 'BOSS ' + n.n + ' · ???'; sEl.textContent = '이 월드의 문제를 ' + n.needMore + '개 더 맞히면 정체가 드러납니다. 보스를 지나야 다음 월드로 갑니다.'; goEl.textContent = '잠겨 있음'; goEl.removeAttribute('href'); goEl.className = 'go off'; }
-    else if (n.st === 'done') { tEl.textContent = 'BOSS ' + n.n + ' · ' + n.name; sEl.textContent = '물리쳤습니다 · ' + n.cnt + '회'; goEl.textContent = '기록 보기 →'; goEl.href = n.href; goEl.className = 'go boss'; }
+    else if (n.st === 'done') { tEl.textContent = 'BOSS ' + n.n + ' · ' + n.name; sEl.textContent = n.game + ' · ' + n.cnt + '점' + (n.left > 0 ? ' · 한 번 더 도전할 수 있습니다' : ''); goEl.textContent = '기록 보기 →'; goEl.href = n.href; goEl.className = 'go boss'; }
     else if (n.st === 'skip') { tEl.textContent = 'BOSS ' + n.n + ' · ' + n.name; sEl.textContent = '넘어간 보스입니다 (0점). 지금 도전하면 기록이 남습니다.'; goEl.textContent = '보스에게 도전 →'; goEl.href = n.href; goEl.className = 'go boss'; }
-    else { tEl.textContent = '보스 등장! · ' + n.name; sEl.textContent = '스페이스 연타 한 판. 이 보스를 지나야 다음 월드로 갈 수 있습니다.'; goEl.textContent = '보스에게 도전 →'; goEl.href = n.href; goEl.className = 'go boss call'; }
+    else { tEl.textContent = '보스 등장! · ' + n.name; sEl.textContent = n.game + ' 대결. 이 보스를 지나야 다음 월드로 갈 수 있습니다.'; goEl.textContent = '보스에게 도전 →'; goEl.href = n.href; goEl.className = 'go boss call'; }
   }
   function follow() {
     var r = cv.getBoundingClientRect(), y = r.top + (NODES[cur].y / H) * r.height;
@@ -194,7 +201,7 @@ foreach ($probs as $i => $p) {
       g.fillStyle = n.open ? '#BA7517' : '#1D1238'; g.fillRect(x - 34, y + 14, 68, 8);
       SfpcBoss.draw(g, n.kind, bx, by + (still || !n.open ? 0 : Math.round(Math.sin(tk / 20 + i) * 2)), P, tk + i * 7, { sil: !n.open, down: n.st === 'done' });
       g.font = '700 12px Galmuri11, monospace'; g.textAlign = 'center'; g.fillStyle = n.open ? '#FAC775' : '#6E66A8';
-      g.fillText(n.open ? (n.st === 'done' ? n.cnt + '회' : (n.st === 'skip' ? '미도전' : 'BOSS')) : '???', x, y + 46);
+      g.fillText(n.open ? (n.st === 'done' ? n.cnt + '점' : (n.st === 'skip' ? '미도전' : 'BOSS')) : '???', x, y + 46);
       if (n.open && n.st === '' && (still || Math.floor(tk / 24) % 2)) { g.font = '700 16px Galmuri11, monospace'; g.fillStyle = '#E24B4A'; g.fillText('보스 등장!', x, y - 62); }
       if (i === MAX && blocked > 0) { blocked--; g.font = '700 13px Galmuri11, monospace'; g.fillStyle = '#FAC775'; g.fillText('보스를 지나야 갈 수 있습니다', x, y + 66); }
     }

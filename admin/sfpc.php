@@ -398,7 +398,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $r = one("SELECT * FROM sfpc_mash WHERE id = ?", [(int)($_POST['mid'] ?? 0)]);
     if (!$r) redirect_with('', '기록을 찾지 못했습니다.');
     /* 넘어간 표시로 바꾼다 — 길은 열린 채로 두고(이미 다음 월드를 풀고 있을 수 있다) 그 보스만 다시 도전할 수 있게 */
-    db()->prepare("UPDATE sfpc_mash SET skip = 1, cnt = 0, removed_at = '' WHERE id = ?")->execute([$r['id']]);
+    db()->prepare("UPDATE sfpc_mash SET skip = 1, cnt = 0, score = 0, tries = 0, cur_at = '', detail = '', removed_at = '' WHERE id = ?")->execute([$r['id']]);
     $t = sfpc_team((int)$r['team_id']);
     if ($t) sfpc_log((int)$t['id'], (int)$t['coach_user_id'], $me, 'study', '연타 기록(보스 ' . $r['boss'] . ' · ' . $r['cnt'] . '회)을 없애 다시 할 수 있게 함');
     redirect_with('그 기록을 없앴습니다. 팀이 지도에서 그 보스에게 다시 도전할 수 있습니다.');
@@ -513,6 +513,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   if ($act === 'study_conf') {
     setting_set('sfpc_boss_every', (string)max(1, min(50, (int)($_POST['boss_every'] ?? 10))));
+    /* 보스 자리 · 보스별 게임 (12/21) — 숫자와 쉼표, 게임 이름과 쉼표만 남긴다 */
+    setting_set('sfpc_boss_at', implode(',', array_filter(array_map('intval', preg_split('/[\s,]+/', (string)($_POST['boss_at'] ?? ''))), fn($x) => $x > 0)));
+    setting_set('sfpc_boss_games', implode(',', array_map(fn($x) => preg_replace('/[^a-z]/', '', strtolower($x)), array_filter(preg_split('/[\s,]+/', (string)($_POST['boss_games'] ?? '')), fn($x) => $x !== ''))));
     setting_set('sfpc_mash_sec', (string)max(5, min(60, (int)($_POST['mash_sec'] ?? 20))));
     redirect_with('저장했습니다.');
   }
@@ -1153,8 +1156,13 @@ sfpc_css('../');
     <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="study_conf">
     <label class="small">문제 <input type="number" name="boss_every" min="1" max="50" value="<?= sfpc_boss_every() ?>" style="width:70px"> 개마다 보스</label>
     <label class="small">연타 한 판 <input type="number" name="mash_sec" min="5" max="60" value="<?= sfpc_mash_sec() ?>" style="width:70px"> 초</label>
+    <label class="small">보스 자리 <input type="text" name="boss_at" value="<?= h(sfpc_setting('sfpc_boss_at')) ?>" placeholder="예: 7,12,19,27,35,40" style="width:190px"></label>
+    <label class="small">보스별 게임 <input type="text" name="boss_games" value="<?= h(sfpc_setting('sfpc_boss_games')) ?>" placeholder="예: mash,cards,mash" style="width:230px"></label>
     <button class="btn sm">저장</button>
-    <span class="small muted">지금 보스 <?= sfpc_boss_count() ?>마리 · 보스는 한 판, <?= SFPC_MASH_MIN ?>번 이하로 끝나면 무효(다시 도전) · 보스를 지나야 다음 월드가 열립니다</span>
+    <span class="small muted" style="flex-basis:100%">지금 보스 <?= sfpc_boss_count() ?>마리 (<?= h(implode(', ', array_map(fn($e, $k) => $e . '번 뒤 ' . SFPC_GAMES[sfpc_boss_game($k + 1)], sfpc_boss_ends(), array_keys(sfpc_boss_ends())))) ?>)
+      · "보스 자리"를 적으면 그 번호 문제 뒤에 보스가 서고, 비우면 "몇 개마다"를 씁니다
+      · 게임: <?= h(implode(', ', array_map(fn($k, $v) => $k . ' = ' . $v, array_keys(SFPC_GAMES), SFPC_GAMES))) ?> (준비 중: <?= h(implode(', ', array_map(fn($k, $v) => $k . ' ' . $v, array_keys(SFPC_GAMES_SOON), SFPC_GAMES_SOON))) ?> — 적어 두면 지금은 연타로 나옵니다)
+      · 보스마다 <?= SFPC_BOSS_TRIES ?>번까지 도전, 더 좋은 기록이 남습니다 · 연타는 <?= SFPC_MASH_MIN ?>번 이하면 무효 · 보스를 지나야 다음 월드가 열립니다</span>
   </form>
 
   <h2 style="font-size:17px; margin:22px 0 10px">문제 <?= count($probs) ?>개 <span class="small muted" style="font-weight:400">· 수료에 필요한 문제 <?= count($needIds) ?>개</span></h2>
@@ -1202,17 +1210,18 @@ sfpc_css('../');
   <?php endif; ?>
 
   <?php $mrows = all("SELECT m.*, t.team_name FROM sfpc_mash m JOIN sfpc_teams t ON t.id = m.team_id WHERE m.contest = ? AND m.round = 1 ORDER BY m.started_at DESC, m.id DESC LIMIT 300", [SFPC_CONTEST]); ?>
-  <h2 style="font-size:17px; margin:26px 0 10px">연타 기록 <span class="small muted" style="font-weight:400">· 최근 <?= count($mrows) ?>건 · <a href="../sfpc_rank.php" target="_blank" rel="noopener">순위 보기</a></span></h2>
+  <h2 style="font-size:17px; margin:26px 0 10px">보스 기록 <span class="small muted" style="font-weight:400">· 최근 <?= count($mrows) ?>건 · <a href="../sfpc_rank.php" target="_blank" rel="noopener">순위 보기</a></span></h2>
   <?php if (!$mrows): ?><div class="empty">아직 기록이 없습니다.</div><?php else: ?>
   <div class="tablewrap"><table class="list">
-    <thead><tr><th>때</th><th>팀</th><th>보스</th><th class="num">횟수</th><th></th></tr></thead>
+    <thead><tr><th>때</th><th>팀</th><th>보스</th><th class="num">점수</th><th>기록</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($mrows as $m): $gone = $m['removed_at'] !== ''; ?>
       <tr<?= $gone ? ' style="opacity:.55"' : '' ?>>
         <td class="small"><?= h(substr($m['started_at'], 5, 11)) ?></td>
         <td><b><?= h($m['team_name']) ?></b></td>
-        <td>보스 <?= (int)$m['boss'] ?></td>
-        <td class="num"><?= (int)$m['skip'] ? '<span class="muted">넘어감 (0점)</span>' : ($m['ended_at'] === '' ? '<span class="muted">아직 (시작만 함)</span>' : (int)$m['cnt']) ?><?= $gone ? ' <span class="sfpc-flag">지움</span>' : '' ?></td>
+        <td>보스 <?= (int)$m['boss'] ?> <span class="small muted"><?= h(SFPC_GAMES[sfpc_boss_game((int)$m['boss'])]) ?></span></td>
+        <td class="num"><?= (int)$m['skip'] ? '<span class="muted">넘어감 (0점)</span>' : ($m['ended_at'] === '' ? '<span class="muted">아직 (시작만 함)</span>' : (int)$m['score']) ?><?= $gone ? ' <span class="sfpc-flag">지움</span>' : '' ?></td>
+        <td class="small"><?= (int)$m['skip'] || $m['ended_at'] === '' ? '' : h(($m['detail'] !== '' ? $m['detail'] : '연타 ' . (int)$m['cnt'] . '회') . ' · 도전 ' . (int)$m['tries'] . '번') ?></td>
         <td><form method="post" style="display:inline"><?= sfpc_csrf_field() ?><input type="hidden" name="mid" value="<?= (int)$m['id'] ?>">
           <?php if (!(int)$m['skip'] && $m['ended_at'] !== ''): ?>
           <button class="btn sm" name="act" value="mash_toggle"><?= $gone ? '되돌리기' : '기록 지우기' ?></button>

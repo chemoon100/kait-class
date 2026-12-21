@@ -38,7 +38,7 @@ sfpc_css();
         <span><em>도전하기</em>에 나갈 준비를 마쳤습니다. (참가 자격: <?= h(SFPC_TRACK_NAME[$team['track']] ?? '') ?>)</span>
       <?php endif; ?>
     </div>
-    <p class="links"><a class="go" href="sfpc_study.php">지도로 돌아가기</a><a href="sfpc_rank.php">연타 순위</a><a href="sfpc_me.php">우리 팀</a></p>
+    <p class="links"><a class="go" href="sfpc_study.php">지도로 돌아가기</a><a href="sfpc_rank.php">보스 순위</a><a href="sfpc_me.php">우리 팀</a></p>
   </div>
 </div>
 <script src="<?= asset('sfpc_char.js') ?>"></script>

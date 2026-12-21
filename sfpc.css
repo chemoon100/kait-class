@@ -879,3 +879,21 @@ body:has(.abx) .foot-in b{color:#fff}
 .sfpc-share{margin-top:10px}
 .sfpc-share > summary{cursor:pointer; font-weight:600}
 .sfpc-share-t{margin:8px 0; padding:12px 14px; border:1px solid #D8D4F0; border-radius:10px; background:#FAFAFE; font:inherit; font-size:14px; line-height:1.6; white-space:pre-wrap; word-break:break-word; user-select:all}
+
+/* ── 보스 게임: 카드 정렬 (12/21) ── */
+.sfpc-arena-ui .score small{font-size:12px; color:#8F88C9; margin-left:4px}
+.sfpc-arena-ui .again{display:block; margin:12px auto 0; font:inherit; font-size:14px; padding:10px 22px; border-radius:10px; border:1px solid #7F77DD; background:#1D1238; color:#CECBF6; cursor:pointer}
+.sfpc-arena-ui .again:hover{background:#7F77DD; color:#fff}
+.sfpc-arena-ui .again[hidden]{display:none}
+.sfpc-cards{max-width:1000px; margin:10px auto 6px; text-align:center}
+.sfpc-cards .row{display:flex; justify-content:center; gap:10px; flex-wrap:nowrap}
+.sfpc-cards .cd{font:inherit; font-size:38px; width:92px; height:124px; border-radius:12px; border:3px solid #3C3489; background:#1D1238; color:#fff; cursor:pointer; transition:transform .12s, border-color .12s, background .12s; touch-action:manipulation; padding:0}
+.sfpc-cards .cd.off{opacity:.75; cursor:default}
+.sfpc-cards .cd.cur{border-color:#5DCAA5; transform:translateY(-10px)}
+.sfpc-cards .cd.sel{background:#3A2A08; border-color:#FAC775; color:#FAC775}
+.sfpc-cards .cd.anc{box-shadow:0 0 0 3px #FAC775}
+.sfpc-cards .cd.flip{background:#5DCAA5; border-color:#9FE1CB; color:#04342C; transform:scale(1.06)}
+.sfpc-cards .how{margin:16px 0 0; font-family:var(--sans); font-size:13px; color:#AFA9EC; line-height:1.7}
+.sfpc-cards .how b{color:#FAC775} .sfpc-cards kbd{font:inherit; font-size:12px; padding:1px 7px; border:1px solid #534AB7; border-radius:5px; color:#CECBF6}
+@media (max-width:760px){ .sfpc-cards .row{gap:5px} .sfpc-cards .cd{width:13vw; height:17vw; font-size:6vw; border-width:2px} }
+@media (prefers-reduced-motion: reduce){ .sfpc-cards .cd{transition:none} }

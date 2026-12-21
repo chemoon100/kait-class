@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 23;
+const SFPC_SCHEMA = 24;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -97,6 +97,8 @@ const SFPC_DEFAULTS = [
                                                  //   KAIT-CLASS 의 기존 메뉴(문제 모음 · 채점 결과 · 수업 · 평가)는 운영진에게만 보인다
   'sfpc_study_open'   => '1',
   'sfpc_boss_every'   => '2',                    // 공부하기에서 문제 몇 개마다 보스(연타 도전)를 둘지
+  'sfpc_boss_at'      => '',                     // 보스를 둘 자리를 직접 적는다 (예: 7,12,19,27,35,40 = 그 번호 문제 뒤). 비우면 위의 "몇 개마다"를 쓴다 (12/21)
+  'sfpc_boss_games'   => '',                     // 보스마다의 게임 (예: mash,maze,type,cards,box,catch). 비었거나 아직 없는 게임은 연타 (12/21)
   'sfpc_mash_sec'     => '20',                   // 연타 한 판의 길이(초)                    // 공부하기 공개
   'sfpc_ready_min'    => '90',                   // 준비하기 한 판의 길이(분)
   'sfpc_ready_per_day' => '3',                   // 준비하기 하루 도전 횟수 (자정에 다시 찬다)
@@ -276,6 +278,17 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
     db()->exec("DELETE FROM sfpc_mash WHERE round > 1");
     db()->exec("UPDATE sfpc_teams SET onsite = 0 WHERE kind = 'teacher'");
     db()->exec("UPDATE sfpc_members SET shirt = '' WHERE team_id IN (SELECT id FROM sfpc_teams WHERE kind = 'teacher')");
+  }
+  /* 24 — 보스 게임이 여러 종류가 되었다 (12/21). 보스마다 100점 만점의 score, 두 번까지 도전(tries), 더 좋은 기록을 남긴다.
+          cur_at = 지금 하고 있는 판을 시작한 때 (끝나면 비운다). detail = 그 게임의 기록(걸음 수 등)을 적어 두는 글. */
+  if (!in_array('score', array_column(db()->query("PRAGMA table_info(sfpc_mash)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
+    db()->exec("ALTER TABLE sfpc_mash ADD COLUMN score INTEGER NOT NULL DEFAULT 0");
+    db()->exec("ALTER TABLE sfpc_mash ADD COLUMN tries INTEGER NOT NULL DEFAULT 0");
+    db()->exec("ALTER TABLE sfpc_mash ADD COLUMN cur_at TEXT NOT NULL DEFAULT ''");
+    db()->exec("ALTER TABLE sfpc_mash ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
+    db()->exec("UPDATE sfpc_mash SET tries = 1 WHERE ended_at <> '' AND skip = 0");
+    $full = max(1, min(60, max(5, (int)(one("SELECT value FROM settings WHERE key = 'sfpc_mash_sec'")['value'] ?? 20))) * 7);   /* 전의 연타 기록을 점수로 */
+    db()->prepare("UPDATE sfpc_mash SET score = MIN(100, CAST(ROUND(cnt * 100.0 / ?) AS INTEGER)) WHERE ended_at <> '' AND skip = 0")->execute([$full]);
   }
   /* 10 — 문의. 팀 계정 · 지도교사가 글을 남기면 운영진이 답한다 (sfpc_ask.php).
           kind 'ops' 운영 문의 → 교육팀, 'prob' 문제 문의 → 문항 제작팀 (admin 은 둘 다).
@@ -1065,10 +1078,10 @@ function sfpc_stage_bar(?array $u, string $nav, string $root = ''): bool {
        . '<span class="pill">' . $got . ' / ' . count($need) . '</span><span class="g"></span>'
        . ($idx >= 0 && !is_admin($u) ? '<a class="ask" href="' . h($root) . 'sfpc_ask.php?new=prob&amp;no=' . $no . '">이 문제 질문하기</a>' : '')
        . ($idx > 0 ? '<a href="' . $link($idx - 1) . '">◀ ' . $idx . '번</a>' : '')
-       . ($idx >= 0 && ($idx + 1) % sfpc_boss_every() === 0 && intdiv($idx + 1, sfpc_boss_every()) <= sfpc_boss_count()
+       . ($idx >= 0 && sfpc_boss_after($idx) > 0
             /* 월드의 마지막 문제 다음은 보스다 — 마지막 문제에는 '다음'이 없어서 지도로 돌아가야만 마지막 보스를 만날 수 있었다 (11/29).
                아직 조건이 안 되면(문제를 덜 풀었으면) 보스 화면이 지도로 돌려보낸다 */
-            ? '<a class="toboss" href="' . h($root) . 'sfpc_boss.php?b=' . intdiv($idx + 1, sfpc_boss_every()) . '">보스 ▶</a>'
+            ? '<a class="toboss" href="' . h($root) . 'sfpc_boss.php?b=' . sfpc_boss_after($idx) . '">보스 ▶</a>'
             : ($idx >= 0 && $idx < count($probs) - 1 ? '<a href="' . $link($idx + 1) . '">' . ($idx + 2) . '번 ▶</a>' : ''));
   } else {
     $on = fn(string $f) => $page === $f ? ' class="on"' : '';
@@ -1076,7 +1089,7 @@ function sfpc_stage_bar(?array $u, string $nav, string $root = ''): bool {
        . '<span class="pill">' . $got . ' / ' . count($need) . '</span><span class="g"></span>'
        . '<a' . $on('sfpc_study.php') . ' href="' . h($root) . 'sfpc_study.php">지도</a>'
        . '<a href="' . h($root) . 'sfpc_study.php?view=list">목록</a>'
-       . '<a' . $on('sfpc_rank.php') . ' href="' . h($root) . 'sfpc_rank.php">연타 순위</a>'
+       . '<a' . $on('sfpc_rank.php') . ' href="' . h($root) . 'sfpc_rank.php">보스 순위</a>'
        . '<a href="' . h($root) . 'sfpc_ask.php">문의' . sfpc_qna_dot($u) . '</a>';
   }
   echo '<a class="me" href="' . h($root . ($team ? 'sfpc_me.php' : (is_admin($u) ? 'admin/sfpc.php?tab=study' : 'sfpc_teams.php'))) . '">'
@@ -1734,18 +1747,84 @@ function sfpc_qna_dot(?array $u): string {
    · 보스는 관문이다. 그 월드의 문제를 다 맞히면 열리고, 보스를 지나야 다음 월드로 간다.
    · 보스에서는 연타를 한 판 한다. 끝났을 때 SFPC_MASH_MIN 번 이하면 무효 — 기록하지 않고 몇 번이든 다시 한다.
    · "넘어가기"를 누르면 0점으로 길만 열린다. 나중에 돌아와 도전할 수 있다.
-   · 연타 순위는 모든 보스의 합. 수료와는 상관없다 (수료는 문제만 본다). */
+   · 보스 순위는 모든 보스 점수의 합. 수료와는 상관없다 (수료는 문제만 본다). */
 const SFPC_BOSSES = ['bug' => '버그 대장', 'golem' => '조건문 골렘', 'snake' => '무한 루프 뱀', 'spaghetti' => '스파게티 괴물', 'oni' => '런타임 도깨비 왕'];
 const SFPC_MASH_MIN = 5;           /* 이 횟수 이하로 끝난 판은 무효 */
 function sfpc_boss_every(): int { return max(1, (int)sfpc_setting('sfpc_boss_every')); }
 function sfpc_mash_sec(): int { return min(60, max(5, (int)sfpc_setting('sfpc_mash_sec'))); }
-function sfpc_boss_count(): int { return intdiv(count(sfpc_study_problems()), sfpc_boss_every()); }
+/* 보스가 놓이는 자리들 — "그 번호 문제 뒤"의 목록 (12/21). 예: [7, 12, 19, 27, 35, 40]
+   sfpc_boss_at 에 직접 적었으면 그것(문제 수를 넘는 자리는 버린다), 아니면 sfpc_boss_every 개마다. */
+function sfpc_boss_ends(): array {
+  static $memo = null; if ($memo !== null) return $memo;
+  $n = count(sfpc_study_problems()); $out = [];
+  foreach (explode(',', sfpc_setting('sfpc_boss_at')) as $x) { $x = (int)trim($x); if ($x >= 1 && $x <= $n) $out[$x] = $x; }
+  if ($out) { sort($out); return $memo = array_values($out); }
+  $ev = sfpc_boss_every(); for ($k = $ev; $k <= $n; $k += $ev) $out[] = $k;
+  return $memo = $out;
+}
+function sfpc_boss_count(): int { return count(sfpc_boss_ends()); }
+/* 보스 b(1부터)를 만나려면 맞혀야 하는 문제 수 */
+function sfpc_boss_need(int $b): int { return sfpc_boss_ends()[$b - 1] ?? PHP_INT_MAX; }
+/* 문제(0부터 센 순서) 바로 뒤에 보스가 있으면 그 보스 번호, 없으면 0 */
+function sfpc_boss_after(int $probIndex): int { $k = array_search($probIndex + 1, sfpc_boss_ends(), true); return $k === false ? 0 : $k + 1; }
+/* 문제(0부터 센 순서)가 속한 월드 (0부터). 마지막 보스 뒤의 자투리 문제는 마지막 월드 다음 */
+function sfpc_world_of(int $probIndex): int { $w = 0; foreach (sfpc_boss_ends() as $e) if ($probIndex >= $e) $w++; return $w; }
 /* 보스 번호(1부터) → [종류, 이름]. 마지막 보스는 언제나 도깨비 왕이다. */
 function sfpc_boss_kind(int $n): array {
   $keys = array_keys(SFPC_BOSSES); $total = sfpc_boss_count();
   $k = ($n === $total && $total > 0) ? 'oni' : $keys[($n - 1) % (count($keys) - 1)];
   return [$k, SFPC_BOSSES[$k]];
 }
+/* 보스 게임 (12/21). 아직 만들지 않은 게임은 연타로 돌아간다. */
+const SFPC_GAMES = ['mash' => '스페이스 연타', 'cards' => '카드 정렬'];
+const SFPC_GAMES_SOON = ['maze' => '로봇 미로', 'type' => '단어 타자', 'box' => '상자 밀기', 'catch' => '값 받기'];
+const SFPC_BOSS_TRIES = 2;         /* 보스마다 두 번까지. 더 좋은 기록이 남는다 */
+function sfpc_boss_game(int $b): string {
+  $g = strtolower(trim(explode(',', sfpc_setting('sfpc_boss_games'))[$b - 1] ?? ''));
+  return isset(SFPC_GAMES[$g]) ? $g : 'mash';
+}
+/* 연타 횟수 → 100점 만점. 보스가 쓰러지는 횟수(1초에 7번)를 채우면 100점 */
+function sfpc_mash_score(int $cnt): int { return (int)min(100, round($cnt * 100 / max(1, sfpc_mash_sec() * 7))); }
+
+/* ── 카드 정렬 (구간 뒤집기) ──
+   1~7 카드가 섞여 있다. 이어진 카드 몇 장을 골라 통째로 뒤집어 가며 작은 수부터 줄 세운다.
+   모든 팀이 같은 배열을 푼다. 뒤집은 횟수가 가장 적은 횟수(서버가 계산)에 가까울수록 점수가 높다. */
+const SFPC_CARDS = [[4, 7, 2, 1, 6, 5, 3], [3, 6, 1, 5, 7, 2, 4]];   /* 보스가 여럿이면 차례로 쓴다. 가장 적게 4번 · 5번 */
+function sfpc_cards_start(int $b): array {
+  $n = 0; for ($i = 1; $i <= $b; $i++) if (sfpc_boss_game($i) === 'cards') $n++;
+  return SFPC_CARDS[max(0, $n - 1) % count(SFPC_CARDS)];
+}
+/* 가장 적은 뒤집기 횟수 — 너비 우선 탐색 (7장 = 5040가지라 금방 끝난다) */
+function sfpc_cards_min(array $start): int {
+  static $memo = []; $key = implode('', $start); if (isset($memo[$key])) return $memo[$key];
+  $n = count($start); $goal = $start; sort($goal); $goal = implode('', $goal);
+  if ($key === $goal) return $memo[$key] = 0;
+  $seen = [$key => 0]; $q = [$key];
+  for ($h = 0; $h < count($q); $h++) {
+    $s = $q[$h]; $d = $seen[$s];
+    for ($i = 0; $i < $n - 1; $i++) for ($j = $i + 1; $j < $n; $j++) {
+      $t = substr($s, 0, $i) . strrev(substr($s, $i, $j - $i + 1)) . substr($s, $j + 1);
+      if (isset($seen[$t])) continue;
+      if ($t === $goal) return $memo[$key] = $d + 1;
+      $seen[$t] = $d + 1; $q[] = $t;
+    }
+  }
+  return $memo[$key] = -1;
+}
+/* 학생이 보낸 뒤집기 목록을 그대로 따라가 본다. 정렬이 끝났으면 뒤집은 횟수, 아니면 -1 */
+function sfpc_cards_replay(array $start, array $moves): int {
+  $a = $start; $n = count($a); if (count($moves) > 60) return -1;
+  foreach ($moves as $m) {
+    $i = (int)($m[0] ?? -1); $j = (int)($m[1] ?? -1);
+    if ($i < 0 || $j >= $n || $i >= $j) return -1;
+    array_splice($a, $i, $j - $i + 1, array_reverse(array_slice($a, $i, $j - $i + 1)));
+  }
+  $g = $a; sort($g);
+  return $a === $g ? count($moves) : -1;
+}
+/* 뒤집은 횟수 → 점수. 가장 적은 횟수면 100점, 한 번 더 뒤집을 때마다 12점씩 깎이고 끝까지 하면 20점은 받는다 */
+function sfpc_cards_score(int $moves, int $min): int { return max(20, 100 - 12 * max(0, $moves - $min)); }
+
 /* 팀의 보스별 줄. [보스 번호 => 줄] */
 function sfpc_mash_rows(int $teamId): array {
   $out = [];
@@ -1766,12 +1845,11 @@ function sfpc_boss_passed(int $teamId): int {
 }
 /* 문제(0부터 센 순서)가 속한 월드에 들어갈 수 있는지 — 앞 월드의 보스를 모두 지나야 한다 */
 function sfpc_world_open(int $teamId, int $probIndex): bool {
-  $world = min(intdiv($probIndex, sfpc_boss_every()), sfpc_boss_count());   /* 0부터. 보스 없는 자투리 문제는 마지막 보스 뒤 */
-  return sfpc_boss_passed($teamId) >= $world;
+  return sfpc_boss_passed($teamId) >= sfpc_world_of($probIndex);
 }
-/* 연타 순위 — 확정된 기록의 합 (지운 기록 · 넘어간 보스는 0). 같으면 먼저 그 합에 닿은 팀이 위. 옵저버(교사 · 예비교사)는 빠진다. */
+/* 보스 순위 — 보스마다 100점 만점인 점수의 합 (지운 기록 · 넘어간 보스는 0). 같으면 먼저 그 합에 닿은 팀이 위. 옵저버(교사 · 예비교사)는 빠진다. */
 function sfpc_mash_rank(): array {
-  return all("SELECT t.id, t.team_name, t.school_name, t.avatar, SUM(m.cnt) total, COUNT(*) plays, MAX(m.ended_at) last_at
+  return all("SELECT t.id, t.team_name, t.school_name, t.avatar, SUM(m.score) total, COUNT(*) plays, MAX(m.ended_at) last_at
               FROM sfpc_mash m JOIN sfpc_teams t ON t.id = m.team_id
               WHERE m.contest = ? AND m.round = 1 AND m.skip = 0 AND m.removed_at = '' AND m.ended_at <> '' AND t.status = 'submitted' AND t.kind = 'student'
               GROUP BY t.id ORDER BY total DESC, last_at ASC", [SFPC_CONTEST]);
