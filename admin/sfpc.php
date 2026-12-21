@@ -1161,7 +1161,7 @@ sfpc_css('../');
     <button class="btn sm">저장</button>
     <span class="small muted" style="flex-basis:100%">지금 보스 <?= sfpc_boss_count() ?>마리 (<?= h(implode(', ', array_map(fn($e, $k) => $e . '번 뒤 ' . SFPC_GAMES[sfpc_boss_game($k + 1)], sfpc_boss_ends(), array_keys(sfpc_boss_ends())))) ?>)
       · "보스 자리"를 적으면 그 번호 문제 뒤에 보스가 서고, 비우면 "몇 개마다"를 씁니다
-      · 게임: <?= h(implode(', ', array_map(fn($k, $v) => $k . ' = ' . $v, array_keys(SFPC_GAMES), SFPC_GAMES))) ?> (준비 중: <?= h(implode(', ', array_map(fn($k, $v) => $k . ' ' . $v, array_keys(SFPC_GAMES_SOON), SFPC_GAMES_SOON))) ?> — 적어 두면 지금은 연타로 나옵니다)
+      · 게임: <?= h(implode(', ', array_map(fn($k, $v) => $k . ' = ' . $v, array_keys(SFPC_GAMES), SFPC_GAMES))) ?>
       · 보스마다 <?= SFPC_BOSS_TRIES ?>번까지 도전, 더 좋은 기록이 남습니다 · 연타는 <?= SFPC_MASH_MIN ?>번 이하면 무효 · 보스를 지나야 다음 월드가 열립니다</span>
   </form>
 

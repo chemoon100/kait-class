@@ -1776,8 +1776,8 @@ function sfpc_boss_kind(int $n): array {
   return [$k, SFPC_BOSSES[$k]];
 }
 /* 보스 게임 (12/21). 아직 만들지 않은 게임은 연타로 돌아간다. */
-const SFPC_GAMES = ['mash' => '스페이스 연타', 'cards' => '카드 정렬'];
-const SFPC_GAMES_SOON = ['maze' => '로봇 미로', 'type' => '단어 타자', 'box' => '상자 밀기', 'catch' => '값 받기'];
+const SFPC_GAMES = ['mash' => '스페이스 연타', 'maze' => '로봇 미로', 'type' => '단어 타자', 'cards' => '카드 정렬', 'box' => '상자 밀기', 'catch' => '값 받기'];
+const SFPC_GAMES_SOON = [];
 const SFPC_BOSS_TRIES = 2;         /* 보스마다 두 번까지. 더 좋은 기록이 남는다 */
 function sfpc_boss_game(int $b): string {
   $g = strtolower(trim(explode(',', sfpc_setting('sfpc_boss_games'))[$b - 1] ?? ''));
@@ -1824,6 +1824,118 @@ function sfpc_cards_replay(array $start, array $moves): int {
 }
 /* 뒤집은 횟수 → 점수. 가장 적은 횟수면 100점, 한 번 더 뒤집을 때마다 12점씩 깎이고 끝까지 하면 20점은 받는다 */
 function sfpc_cards_score(int $moves, int $min): int { return max(20, 100 - 12 * max(0, $moves - $min)); }
+
+/* ── 로봇 미로 ──
+   S 에서 떠나 열쇠 K 를 줍고 문 D 까지 간다. 모든 팀이 같은 미로. 걸음 수가 가장 짧은 길에 가까울수록 점수가 높다.
+   학생이 보낸 걸음(U D L R)을 서버가 그대로 따라가 본다 — 벽으로 가는 걸음이 하나라도 있으면 받지 않는다. */
+const SFPC_MAZE = [
+  '#################',
+  '#S#           # #',
+  '# #K### # # # # #',
+  '# #             #',
+  '# # # ### # # # #',
+  '# #             #',
+  '# ######### # # #',
+  '#     #   #   # #',
+  '# ### # # # # # #',
+  '#              D#',
+  '#################'];
+const SFPC_STEP = ['U' => [-1, 0], 'D' => [1, 0], 'L' => [0, -1], 'R' => [0, 1]];
+function sfpc_grid_find(array $g, string $chars): array {
+  $out = [];
+  foreach ($g as $r => $row) for ($c = 0; $c < strlen($row); $c++) if (strpos($chars, $row[$c]) !== false) $out[] = [$r, $c];
+  return $out;
+}
+function sfpc_grid_dist(array $g, array $from, array $to): int {
+  $d = [$from[0] . ',' . $from[1] => 0]; $q = [$from];
+  for ($h = 0; $h < count($q); $h++) {
+    [$r, $c] = $q[$h]; $n = $d[$r . ',' . $c];
+    if ($r === $to[0] && $c === $to[1]) return $n;
+    foreach (SFPC_STEP as [$dr, $dc]) {
+      $k = ($r + $dr) . ',' . ($c + $dc);
+      if (($g[$r + $dr][$c + $dc] ?? '#') === '#' || isset($d[$k])) continue;
+      $d[$k] = $n + 1; $q[] = [$r + $dr, $c + $dc];
+    }
+  }
+  return -1;
+}
+function sfpc_maze_min(): int {
+  static $m = null; if ($m !== null) return $m;
+  $s = sfpc_grid_find(SFPC_MAZE, 'S')[0]; $k = sfpc_grid_find(SFPC_MAZE, 'K')[0]; $d = sfpc_grid_find(SFPC_MAZE, 'D')[0];
+  return $m = sfpc_grid_dist(SFPC_MAZE, $s, $k) + sfpc_grid_dist(SFPC_MAZE, $k, $d);
+}
+/* 걸음을 따라가 본다. 열쇠를 줍고 문에 닿았으면 걸음 수, 아니면 -1 */
+function sfpc_maze_replay(string $moves): int {
+  if ($moves === '' || strlen($moves) > 600 || !preg_match('/^[UDLR]+$/', $moves)) return -1;
+  [$r, $c] = sfpc_grid_find(SFPC_MAZE, 'S')[0]; $key = false;
+  for ($i = 0; $i < strlen($moves); $i++) {
+    [$dr, $dc] = SFPC_STEP[$moves[$i]]; $r += $dr; $c += $dc;
+    $ch = SFPC_MAZE[$r][$c] ?? '#';
+    if ($ch === '#') return -1;
+    if ($ch === 'K') $key = true;
+    if ($ch === 'D' && $key) return $i === strlen($moves) - 1 ? $i + 1 : -1;   /* 문에 닿으면 거기서 끝나야 한다 */
+  }
+  return -1;
+}
+function sfpc_maze_score(int $n, int $min): int { return max(20, 100 - 3 * max(0, $n - $min)); }
+
+/* ── 상자 밀기 ──
+   @ 로봇 · $ 상자 · . 놓을 자리 · # 벽. 상자를 밀어 모두 자리에 놓는다 (당길 수는 없다).
+   움직인 횟수가 가장 적은 횟수(SFPC_BOX_MIN — 미리 구해 둔 값, 시험이 다시 확인한다)에 가까울수록 점수가 높다.
+   무르기(Z) · 처음부터(X)를 할 수 있지만, 이미 움직인 횟수는 줄지 않는다 (되돌려 가며 답을 찾는 것을 막는다). */
+const SFPC_BOX = [
+  '########',
+  '#   #  #',
+  '# $    #',
+  '##.#   #',
+  '## $   #',
+  '#@. #  #',
+  '########'];
+const SFPC_BOX_MIN = 30;
+/* 기록(U D L R 걸음, Z 무르기, X 처음부터)을 따라가 본다. 다 놓았으면 움직인 횟수, 아니면 -1 */
+function sfpc_box_replay(string $log): int {
+  if ($log === '' || strlen($log) > 1500 || !preg_match('/^[UDLRZX]+$/', $log)) return -1;
+  $goals = array_map(fn($p) => $p[0] . ',' . $p[1], sfpc_grid_find(SFPC_BOX, '.'));
+  $start = ['p' => sfpc_grid_find(SFPC_BOX, '@')[0], 'b' => array_map(fn($p) => $p[0] . ',' . $p[1], sfpc_grid_find(SFPC_BOX, '$'))];
+  $st = $start; $hist = []; $n = 0;
+  for ($i = 0; $i < strlen($log); $i++) {
+    $t = $log[$i];
+    if ($t === 'Z') { if ($hist) $st = array_pop($hist); continue; }
+    if ($t === 'X') { $st = $start; $hist = []; continue; }
+    [$dr, $dc] = SFPC_STEP[$t]; $r = $st['p'][0] + $dr; $c = $st['p'][1] + $dc;
+    if ((SFPC_BOX[$r][$c] ?? '#') === '#') return -1;
+    $b = $st['b']; $k = array_search($r . ',' . $c, $b, true);
+    if ($k !== false) {
+      $r2 = $r + $dr; $c2 = $c + $dc;
+      if ((SFPC_BOX[$r2][$c2] ?? '#') === '#' || in_array($r2 . ',' . $c2, $b, true)) return -1;
+      $b[$k] = $r2 . ',' . $c2;
+    }
+    $hist[] = $st; $st = ['p' => [$r, $c], 'b' => $b]; $n++;
+    if (!array_diff($goals, $b)) return $i === strlen($log) - 1 ? $n : -1;
+  }
+  return -1;
+}
+function sfpc_box_score(int $n, int $min): int { return max(20, 100 - 2 * max(0, $n - $min)); }
+
+/* ── 단어 타자 ──
+   큰 네모에 코드 낱말이 하나씩 뜬다. 다 치면 바로 다음 낱말. 정해진 시간 동안 친 낱말 수가 점수다 (SFPC_TYPE_FULL 개면 100점).
+   모든 팀이 같은 낱말 묶음을 받고 순서만 섞인다. 틀린 글자는 쳐지지 않는다 (감점 없음). */
+const SFPC_TYPE_SEC = 20;
+const SFPC_TYPE_FULL = 20;
+const SFPC_TYPE_WORDS = ['print', 'input', 'int', 'float', 'str', 'for', 'while', 'if', 'else', 'elif', 'range', 'return', 'def', 'len', 'list', 'append', 'break', 'continue',
+  'import', 'and', 'or', 'not', 'in', 'true', 'false', 'scanf', 'printf', 'include', 'main', 'void', 'char', 'double', 'sort', 'sum', 'max', 'min', 'split', 'map', 'stdio', 'define'];
+function sfpc_type_words(): array { $w = SFPC_TYPE_WORDS; shuffle($w); $w2 = SFPC_TYPE_WORDS; shuffle($w2); return array_merge($w, $w2); }
+function sfpc_type_score(int $n): int { return (int)min(100, round($n * 100 / SFPC_TYPE_FULL)); }
+
+/* ── 값 받기 ──
+   좌우로 움직이며 떨어지는 1~5를 받고 폭탄은 피한다. 모든 팀에게 숫자마다 SFPC_CATCH_EACH 개씩, 폭탄 SFPC_CATCH_BOMBS 개가 떨어진다
+   (받을 수 있는 합이 같다). 떨어지는 순서 · 자리는 브라우저가 무작위로 정한다. 폭탄을 SFPC_CATCH_LIVES 번 받으면 끝난다.
+   점수는 받은 값의 합 — 전체의 80%를 받으면 100점. 서버는 나올 수 없는 값만 거른다 (실시간 게임이라 한 칸씩 따라가 보지는 않는다). */
+const SFPC_CATCH_SEC = 30;
+const SFPC_CATCH_EACH = 8;
+const SFPC_CATCH_BOMBS = 12;
+const SFPC_CATCH_LIVES = 3;
+function sfpc_catch_score(int $sum): int { return (int)min(100, round($sum * 100 / (SFPC_CATCH_EACH * 15 * 0.8))); }
 
 /* 팀의 보스별 줄. [보스 번호 => 줄] */
 function sfpc_mash_rows(int $teamId): array {

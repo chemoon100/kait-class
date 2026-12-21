@@ -897,3 +897,12 @@ body:has(.abx) .foot-in b{color:#fff}
 .sfpc-cards .how b{color:#FAC775} .sfpc-cards kbd{font:inherit; font-size:12px; padding:1px 7px; border:1px solid #534AB7; border-radius:5px; color:#CECBF6}
 @media (max-width:760px){ .sfpc-cards .row{gap:5px} .sfpc-cards .cd{width:13vw; height:17vw; font-size:6vw; border-width:2px} }
 @media (prefers-reduced-motion: reduce){ .sfpc-cards .cd{transition:none} }
+
+/* ── 보스 게임: 미로 · 상자 밀기 · 단어 타자 · 값 받기 (12/21) ── */
+.sfpc-arena canvas#gm{outline:none}
+.sfpc-arena-h p kbd{font:inherit; font-size:12px; padding:1px 7px; border:1px solid #534AB7; border-radius:5px; color:#CECBF6}
+.sfpc-pad{display:none; justify-content:center; gap:8px; margin:10px 0 0; flex-wrap:wrap}
+.sfpc-pad button{font:inherit; font-size:20px; min-width:64px; height:56px; border-radius:10px; border:2px solid #3C3489; background:#1D1238; color:#CECBF6; touch-action:manipulation; user-select:none}
+.sfpc-pad button.w{font-size:14px; padding:0 14px}
+.sfpc-pad button:active{background:#5DCAA5; color:#04342C; border-color:#9FE1CB}
+@media (hover:none), (max-width:760px){ .sfpc-pad{display:flex} }
