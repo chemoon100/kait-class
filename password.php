@@ -27,6 +27,8 @@ if (DEMO_MODE) {
   } else {
     db()->prepare("UPDATE users SET pw_hash = ? WHERE id = ?")
         ->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+    /* [SFPC] 팀 계정이 스스로 바꾸면, 지도교사 화면에 보관해 둔 비밀번호는 지운다 (틀린 것을 보여 주지 않게) */
+    try { db()->prepare("UPDATE sfpc_teams SET account_pw_enc = '' WHERE account_user_id = ?")->execute([$u['id']]); } catch (Throwable $e) {}
     $msg = '비밀번호를 바꿨습니다.';
   }
 }

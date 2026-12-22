@@ -371,6 +371,7 @@ switch ($action) {
     if (ustrlen($pw) < 4) jerr('비밀번호는 4자 이상이어야 합니다');
     db()->prepare("UPDATE users SET pw_hash = ? WHERE id = ?")
         ->execute([password_hash($pw, PASSWORD_DEFAULT), (int)($in['id'] ?? 0)]);
+    try { db()->prepare("UPDATE sfpc_teams SET account_pw_enc = '' WHERE account_user_id = ?")->execute([(int)($in['id'] ?? 0)]); } catch (Throwable $e) {}   /* [SFPC] 보관한 사본은 지운다 */
     jout(['ok' => true]);
   }
   case 'user_set_group': {

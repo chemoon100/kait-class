@@ -191,7 +191,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     /* 팀 계정을 나눠 주는 중이면, 새로 접수한 팀은 이어서 비밀번호를 정하도록 그 팀 칸으로 보낸다 */
     $toAcc = !$team && !$byAdmin && sfpc_account_open();
-    $_SESSION['flash'] = ['msg' => '"' . $in['team_name'] . '" 팀 ' . ($team ? '내용을 고쳤습니다.' : '신청을 접수했습니다.' . ($toAcc ? ' 이어서 아래에서 팀 계정 비밀번호를 정해 주세요.' : '')), 'err' => ''];
+    /* 새로 접수한 팀에는 팀 계정 비밀번호를 바로 만들어 준다 (12/22) */
+    $madePw = !$team && sfpc_account_open() && ($nt = sfpc_team((int)$newId)) && sfpc_account_set_pw($nt, sfpc_random_pw(), $u, true) === '';
+    $_SESSION['flash'] = ['msg' => '"' . $in['team_name'] . '" 팀 ' . ($team ? '내용을 고쳤습니다.' : '신청을 접수했습니다.' . ($toAcc ? ($madePw ? ' 팀 계정이 만들어졌습니다. 아래 "팀 정보 복사하기"로 팀원에게 전해 주세요.' : ' 이어서 아래에서 팀 계정 비밀번호를 정해 주세요.') : '')), 'err' => ''];
     if (!$team) $_SESSION['sfpc_applied'] = 1;   /* 내 팀 화면에서 채팅방 안내를 한 번 보여 준다 */
     header('Location: ' . $back . ($toAcc ? '#team-' . (int)$newId : ''));
     exit;

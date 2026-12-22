@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 24;
+const SFPC_SCHEMA = 25;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -241,6 +241,10 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
   /* 4 — 팀 계정의 비밀번호를 마지막으로 정한 때. 비어 있으면 아직 비밀번호가 없다(로그인할 수 없다). */
   if (!in_array('account_pw_at', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
     db()->exec("ALTER TABLE sfpc_teams ADD COLUMN account_pw_at TEXT NOT NULL DEFAULT ''");
+  }
+  /* 25 — 팀 계정 비밀번호를 지도교사가 다시 볼 수 있게 암호화해 둔다 (12/22). 비어 있으면 볼 수 없는 비밀번호(전에 정한 것 · 팀원이 스스로 바꾼 것). */
+  if (!in_array('account_pw_enc', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
+    db()->exec("ALTER TABLE sfpc_teams ADD COLUMN account_pw_enc TEXT NOT NULL DEFAULT ''");
   }
   /* 5 — 팀 캐릭터 (고른 부품을 JSON 으로). 비어 있으면 팀 번호로 정해지는 기본 캐릭터가 나온다. */
   if (!in_array('avatar', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
@@ -551,15 +555,58 @@ function sfpc_random_pw(int $len = 8): string {
   for ($i = 0; $i < $len; $i++) $out .= $abc[random_int(0, strlen($abc) - 1)];
   return $out;
 }
-/* 팀 계정의 비밀번호를 정한다. 계정이 없으면 만든다. 오류 문구를 돌려준다 ('' 이면 성공). */
-function sfpc_account_set_pw(array $t, string $pw, array $actor): string {
+/* ── 팀 계정 비밀번호 보관 (12/22) ──
+   사이트가 비밀번호를 무작위로 만들어 주고, 지도교사가 "내 팀"에서 언제든 다시 보고 팀원에게 전할 수 있게 한다.
+   로그인 확인에는 전처럼 해시(users.pw_hash)만 쓰고, 보여 주기 위한 사본을 따로 암호화해 sfpc_teams.account_pw_enc 에 둔다.
+   · 암호화: AES-256-GCM. 열쇠는 DB 가 아니라 DATA_DIR/sfpc-pw.key 에 둔다 (DB 백업만으로는 풀 수 없다. 열쇠 파일이 없어지면 보관한 것은 못 읽는다 — 새로 만들면 된다).
+   · 대회용 임시 계정이라 감수하는 방식이다. 대회가 끝나면 운영 화면에서 보관한 것을 모두 지운다 (sfpc_pw_wipe). */
+function sfpc_pw_key(): string {
+  static $k = null; if ($k !== null) return $k;
+  $f = DATA_DIR . '/sfpc-pw.key';
+  if (is_file($f)) { $raw = base64_decode(trim((string)@file_get_contents($f)), true); if ($raw !== false && strlen($raw) === 32) return $k = $raw; }
+  $raw = random_bytes(32);
+  if (@file_put_contents($f, base64_encode($raw), LOCK_EX) === false) return $k = '';
+  @chmod($f, 0600);
+  return $k = $raw;
+}
+function sfpc_pw_seal(string $pw): string {
+  $key = sfpc_pw_key(); if ($key === '' || !function_exists('openssl_encrypt')) return '';
+  $iv = random_bytes(12); $tag = '';
+  $ct = openssl_encrypt($pw, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+  return $ct === false ? '' : base64_encode($iv . $tag . $ct);
+}
+/* 보관해 둔 비밀번호. 없거나 읽을 수 없으면 '' */
+function sfpc_pw_show(array $t): string {
+  $raw = base64_decode((string)($t['account_pw_enc'] ?? ''), true); $key = sfpc_pw_key();
+  if ($raw === false || strlen($raw) < 29 || $key === '' || !function_exists('openssl_decrypt')) return '';
+  $pw = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+  return $pw === false ? '' : $pw;
+}
+/* 보관한 비밀번호를 모두 지운다 (대회가 끝난 뒤). 로그인은 그대로 된다. 지운 수를 돌려준다. */
+function sfpc_pw_wipe(): int {
+  $st = db()->prepare("UPDATE sfpc_teams SET account_pw_enc = '' WHERE contest = ? AND account_pw_enc <> ''"); $st->execute([SFPC_CONTEST]);
+  return $st->rowCount();
+}
+/* 비밀번호가 아직 없는 접수 팀에 무작위 비밀번호를 만들어 준다. 만든 수를 돌려준다. $coachId 를 주면 그 지도교사의 팀만. */
+function sfpc_pw_fill(array $actor, int $coachId = 0): int {
+  if (!sfpc_account_open()) return 0;
+  $n = 0;
+  foreach (all("SELECT * FROM sfpc_teams WHERE contest = ? AND status = 'submitted' AND COALESCE(account_pw_at, '') = ''" . ($coachId ? " AND coach_user_id = " . $coachId : ''), [SFPC_CONTEST]) as $t) {
+    if (sfpc_account_set_pw($t, sfpc_random_pw(), $actor, true) === '') $n++;
+  }
+  return $n;
+}
+/* 팀 계정의 비밀번호를 정한다. 계정이 없으면 만든다. 오류 문구를 돌려준다 ('' 이면 성공).
+   $auto = 사이트가 만들어 준 것 (변경 기록의 글만 다르다). 어느 쪽이든 보여 주기 위한 사본을 암호화해 둔다. */
+function sfpc_account_set_pw(array $t, string $pw, array $actor, bool $auto = false): string {
   if (strlen($pw) < SFPC_PW_MIN) return '비밀번호는 ' . SFPC_PW_MIN . '자 이상으로 정해 주세요.';
   if (strlen($pw) > 72)          return '비밀번호가 너무 깁니다.';
   $login = sfpc_account_id($t);
   $hash  = password_hash($pw, PASSWORD_DEFAULT);
   $ok    = $t['status'] === 'submitted' ? 1 : 0;
   try {
-    tx(function (PDO $d) use ($t, $login, $hash, $ok) {
+    $enc = sfpc_pw_seal($pw);
+    tx(function (PDO $d) use ($t, $login, $hash, $ok, $enc) {
       $uid = (int)($t['account_user_id'] ?? 0);
       if ($uid && !$d->query("SELECT 1 FROM users WHERE id = $uid")->fetchColumn()) $uid = 0;
       if (!$uid) {
@@ -570,13 +617,13 @@ function sfpc_account_set_pw(array $t, string $pw, array $actor): string {
       } else {
         $d->prepare("UPDATE users SET pw_hash = ?, name = ?, approved = ? WHERE id = ?")->execute([$hash, $t['team_name'], $ok, $uid]);
       }
-      $d->prepare("UPDATE sfpc_teams SET account_user_id = ?, account_pw_at = ? WHERE id = ?")->execute([$uid, now(), $t['id']]);
+      $d->prepare("UPDATE sfpc_teams SET account_user_id = ?, account_pw_at = ?, account_pw_enc = ? WHERE id = ?")->execute([$uid, now(), $enc, $t['id']]);
     });
   } catch (Throwable $e) {
     return '계정을 만들지 못했습니다. 운영진에게 알려 주세요. (' . $login . ')';
   }
   sfpc_log((int)$t['id'], (int)$t['coach_user_id'], $actor, 'account',
-           ($t['account_pw_at'] ?? '') === '' ? '팀 계정 ' . $login . ' 의 비밀번호를 처음 정함' : '팀 계정 ' . $login . ' 의 비밀번호를 바꿈');
+           ($t['account_pw_at'] ?? '') === '' ? '팀 계정 ' . $login . ' 의 비밀번호를 ' . ($auto ? '사이트가 만들어 줌' : '처음 정함') : '팀 계정 ' . $login . ' 의 비밀번호를 바꿈');
   return '';
 }
 /* 비밀번호 칸 오른쪽에 "보기" 눈 버튼을 붙이고, .js-pwrand 버튼에는 무작위 비밀번호 채우기를 건다.
@@ -1692,7 +1739,7 @@ function sfpc_team_share_text(array $t, array $members): string {
         ' - ' . ($teacher ? '소속' : '학교') . ': ' . $t['school_name'],
         ' - 참가 구분: ' . ($t['track'] === 'participant' ? '정식참가자' : '시범참가자'),
         ' - 팀 ID: ' . sfpc_account_id($t) . ' (팀원 모두 같은 ID로 로그인)',
-        ' - 비밀번호: (직접 입력)',
+        ' - 비밀번호: ' . (($pwNow = sfpc_pw_show($t)) !== '' ? $pwNow : '(직접 입력)'),
         '',
         '■ SFPC : ON',
         ' - 참가 주소: ' . preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'sfpc.kr'))];

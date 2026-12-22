@@ -302,7 +302,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pw = sfpc_random_pw();
     $e = sfpc_account_set_pw($t, $pw, $me);
     if ($e !== '') redirect_with('', $e);
-    redirect_with(sfpc_team_no($t) . ' "' . $t['team_name'] . '" 팀 계정 ' . sfpc_account_id($t) . ' 의 새 비밀번호는  ' . $pw . '  입니다. 지금 적어 두세요 — 다시 볼 수 없습니다.');
+    redirect_with(sfpc_team_no($t) . ' "' . $t['team_name'] . '" 팀 계정 ' . sfpc_account_id($t) . ' 의 새 비밀번호를 만들었습니다. 지도교사의 "내 팀" 화면과 이 팀의 칸에서 볼 수 있습니다.');
+  }
+  /* 비밀번호가 아직 없는 접수 팀 모두에 무작위 비밀번호를 만들어 준다 (12/22). 이미 정한 팀은 건드리지 않는다 */
+  if ($act === 'pw_fill') {
+    $n = sfpc_pw_fill($me);
+    redirect_with($n ? $n . '팀에 비밀번호를 만들어 주었습니다. 지도교사가 "내 팀"에서 볼 수 있습니다.' : '', $n ? '' : (sfpc_account_open() ? '비밀번호가 없는 팀이 없습니다.' : '팀 계정을 나눠 주기 전입니다.'));
+  }
+  /* 보여 주려고 보관해 둔 비밀번호를 모두 지운다 (대회가 끝난 뒤). 로그인은 그대로 된다 */
+  if ($act === 'pw_wipe') {
+    $n = sfpc_pw_wipe();
+    sfpc_log(null, null, $me, 'admin', '보관한 팀 계정 비밀번호 ' . $n . '개를 지움');
+    redirect_with('보관해 둔 비밀번호 ' . $n . '개를 지웠습니다. 팀 계정 로그인은 그대로 됩니다.');
   }
 
   /* 지도교사 정보 고치기 · 비밀번호 다시 정하기 */
@@ -916,6 +927,9 @@ sfpc_css('../');
                 <div class="sfpc-acc" style="margin-top:12px">
                   <div class="sfpc-acc-h"><span class="lab">팀 계정</span> <code class="id"><?= h(sfpc_account_id($t)) ?></code>
                     <?php if (($t['account_pw_at'] ?? '') !== ''): ?><span class="st ok">비밀번호 정함 · <?= h(substr((string)$t['account_pw_at'], 5, 11)) ?></span>
+                      <?php if (($pwNow = sfpc_pw_show($t)) !== ''): ?><code class="pw" data-pw="<?= h($pwNow) ?>" style="margin-left:6px">••••••••</code>
+                        <button type="button" class="btn sm" onclick="var c=this.previousElementSibling; var on=c.textContent!==c.dataset.pw; c.textContent=on?c.dataset.pw:'••••••••'; this.textContent=on?'가리기':'보기';">보기</button>
+                      <?php else: ?><span class="small muted">(볼 수 없는 비밀번호)</span><?php endif; ?>
                     <?php else: ?><span class="st no">비밀번호 없음</span><?php endif; ?></div>
                   <a class="btn sm" href="../sfpc_me.php?team=<?= (int)$t['id'] ?>" target="_blank" rel="noopener" style="margin-top:8px">팀 화면 보기</a>
                   <?php if (sfpc_account_stale($t)): ?>
@@ -992,6 +1006,21 @@ sfpc_css('../');
     </form>
   </div>
   <?php endif; ?>
+  <?php /* 팀 계정 비밀번호 보관 (12/22) */
+    $pwKept = (int)col("SELECT COUNT(*) FROM sfpc_teams WHERE contest = ? AND account_pw_enc <> ''", [SFPC_CONTEST]);
+    $pwNone = (int)col("SELECT COUNT(*) FROM sfpc_teams WHERE contest = ? AND status = 'submitted' AND COALESCE(account_pw_at, '') = ''", [SFPC_CONTEST]);
+    $pwSet  = (int)col("SELECT COUNT(*) FROM sfpc_teams WHERE contest = ? AND status = 'submitted' AND COALESCE(account_pw_at, '') <> '' AND account_pw_enc = ''", [SFPC_CONTEST]); ?>
+  <div class="card pad" id="pwKeep" style="margin-bottom:14px">
+    <h3 style="margin:0 0 6px">팀 계정 비밀번호</h3>
+    <p class="small muted" style="margin:0 0 10px">사이트가 비밀번호를 무작위로 만들어 주고, 지도교사가 "내 팀"에서 언제든 다시 봅니다 ("팀 정보 복사하기" 글에도 들어갑니다).
+      지금 <b>볼 수 있는 팀 <?= $pwKept ?></b> · 직접 정해 볼 수 없는 팀 <?= $pwSet ?> · <b>비밀번호가 없는 팀 <?= $pwNone ?></b>.
+      새로 접수하는 팀과, 지도교사가 "내 팀"을 열었을 때 비밀번호가 없는 팀에는 저절로 만들어집니다. 직접 정해 둔 팀은 건드리지 않습니다.</p>
+    <form method="post" style="display:flex; gap:8px; flex-wrap:wrap">
+      <?= sfpc_csrf_field() ?>
+      <button class="btn sm primary" name="act" value="pw_fill"<?= $accOpen && $pwNone ? '' : ' disabled' ?> onclick="return confirm('비밀번호가 없는 <?= $pwNone ?>팀에 무작위 비밀번호를 만들어 줄까요?')">비밀번호 없는 팀 모두 만들기 (<?= $pwNone ?>팀)</button>
+      <button class="btn sm" name="act" value="pw_wipe"<?= $pwKept ? '' : ' disabled' ?> onclick="return confirm('보여 주려고 보관해 둔 비밀번호 <?= $pwKept ?>개를 지울까요?\n로그인은 그대로 되지만, 지도교사 화면에서 더는 볼 수 없습니다. 대회가 끝난 뒤에 누르세요.')">보관한 비밀번호 모두 지우기 (대회 뒤)</button>
+    </form>
+  </div>
   <div class="statgrid" id="accStats">
     <div class="stat"><div class="k">접수 팀</div><div class="v"><?= $at['all'] ?></div></div>
     <div class="stat"><div class="k">비밀번호 정함</div><div class="v"><?= $at['pw'] ?></div><div class="s">안 정함 <?= $at['all'] - $at['pw'] ?></div></div>

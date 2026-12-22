@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$viewAs) {
     /* 무작위 비밀번호는 그 팀 칸 안에 한 번만 크게 보여 준다 (다음 화면에서 꺼내고 지운다) */
     if ($act === 'pw_random') $_SESSION['sfpc_pw_once'] = ['team' => (int)$t['id'], 'pw' => $pw];
     $_SESSION['flash'] = ['msg' => '"' . $t['team_name'] . '" 팀 계정 ' . sfpc_account_id($t)
-      . ($act === 'pw_random' ? ' 의 새 비밀번호를 만들었습니다. 아래 팀 칸에 표시된 비밀번호를 지금 적어 두세요.' : ' 의 비밀번호를 정했습니다.'), 'err' => ''];
+      . ($act === 'pw_random' ? ' 의 새 비밀번호를 만들었습니다. 아래 팀 칸에서 언제든 다시 볼 수 있습니다.' : ' 의 비밀번호를 정했습니다.'), 'err' => ''];
     header('Location: sfpc_teams.php#team-' . (int)$t['id']); exit;
   }
   if (!$canEdit)                                         redirect_with('', '접수 기간이 아니어서 바꿀 수 없습니다.');
@@ -68,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$viewAs) {
 $applied = !empty($_SESSION['sfpc_applied']); unset($_SESSION['sfpc_applied']);
 $fresh = $viewAs ? null : sfpc_qna_fresh($u);
 $pwOnce = $_SESSION['sfpc_pw_once'] ?? null; unset($_SESSION['sfpc_pw_once']);
+if (!$viewAs) sfpc_pw_fill($u, (int)$u['id']);   /* 비밀번호가 아직 없는 내 팀에는 사이트가 만들어 준다 (12/22). 이미 정한 팀은 건드리지 않는다 */
 $teams = sfpc_teams_of($ownerId);
 $state = sfpc_apply_state();
 $accOpen = sfpc_account_open();
@@ -183,10 +184,15 @@ sfpc_css();
           <div class="sfpc-acc-h">
             <span class="lab">팀 계정</span>
             <code class="id"><?= h(sfpc_account_id($t)) ?></code>
-            <?php if ($hasPw): ?><span class="st ok">비밀번호 정함 · <?= h(substr((string)$t['account_pw_at'], 5, 11)) ?></span>
+            <?php $pwNow = $hasPw ? sfpc_pw_show($t) : ''; ?>
+            <?php if ($hasPw && $pwNow !== ''): ?>
+              <span class="st ok sfpc-pwshow">비밀번호 <code class="pw" data-pw="<?= h($pwNow) ?>">••••••••</code>
+                <button type="button" class="btn sm js-pwsee" aria-pressed="false">보기</button>
+                <button type="button" class="btn sm js-pwcopy">복사</button></span>
+            <?php elseif ($hasPw): ?><span class="st ok">비밀번호 정함 · <?= h(substr((string)$t['account_pw_at'], 5, 11)) ?> <span class="small muted">(직접 정한 비밀번호라 여기서 볼 수 없습니다)</span></span>
             <?php else: ?><span class="st no"><b class="sfpc-acc-badge">비밀번호를 정해 주세요</b> 정하기 전에는 팀원이 로그인할 수 없습니다</span><?php endif; ?>
           </div>
-          <?php if (!$viewAs && $pwOnce && (int)$pwOnce['team'] === (int)$t['id']): ?>
+          <?php if (!$viewAs && $pwOnce && $pwNow === '' && (int)$pwOnce['team'] === (int)$t['id']): ?>
             <div class="sfpc-pwonce" role="status">
               <span class="cap">새 비밀번호</span>
               <code id="pwOnce"><?= h($pwOnce['pw']) ?></code>
@@ -197,6 +203,10 @@ sfpc_css();
           <?php if (!$viewAs): ?>
           <details<?= $hasPw ? '' : ' open' ?>>
             <summary><?= $hasPw ? '비밀번호 바꾸기' : '비밀번호 정하기' ?></summary>
+            <form method="post" class="sfpc-acc-f" style="margin-bottom:8px">
+              <?= sfpc_csrf_field() ?><input type="hidden" name="id" value="<?= (int)$t['id'] ?>">
+              <button class="btn sm primary" name="act" value="pw_random"<?= $hasPw ? ' onclick="return confirm(\'새 비밀번호를 만들까요?\n지금 쓰는 비밀번호로는 더 로그인할 수 없게 됩니다. 팀원에게 새 비밀번호를 다시 알려 주어야 합니다.\')"' : '' ?>>새 비밀번호 만들기 (사이트가 무작위로)</button>
+            </form>
             <form method="post" class="sfpc-acc-f" autocomplete="off">
               <?= sfpc_csrf_field() ?><input type="hidden" name="id" value="<?= (int)$t['id'] ?>">
               <input type="password" name="pw" placeholder="새 비밀번호 (<?= SFPC_PW_MIN ?>자 이상)" minlength="<?= SFPC_PW_MIN ?>" maxlength="72" autocomplete="new-password" aria-label="새 비밀번호">
@@ -206,13 +216,13 @@ sfpc_css();
               <button class="btn sm js-pwrand" type="button">무작위로 만들기</button>
               <span class="rand-note" hidden>무작위 비밀번호를 두 칸에 넣었습니다. 눈 모양을 눌러 확인하고 적어 둔 뒤 "이 비밀번호로 정하기"를 누르세요.</span>
             </form>
-            <p class="hint">팀원들이 이 아이디와 비밀번호로 함께 로그인합니다. 비밀번호는 저장된 것을 다시 볼 수 없으니, 잊으면 새로 정해 주세요.</p>
+            <p class="hint">팀원들이 이 아이디와 비밀번호로 함께 로그인합니다. 정한 비밀번호는 이 화면과 "팀 정보 복사하기" 글에 그대로 보이니, <b>다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</b></p>
           </details>
           <?php endif; ?>
           <?php /* 팀원에게 그대로 전할 글 (12/18) */ ?>
           <details class="sfpc-share"<?= $hasPw ? ' open' : '' ?>>
             <summary>팀 정보 복사하기</summary>
-            <p class="hint">팀원에게 보낼 글입니다. 복사한 뒤 <b>비밀번호만 직접 적어서</b> 전해 주세요.</p>
+            <p class="hint"><?= $pwNow !== '' ? '팀원에게 보낼 글입니다. 팀 ID와 비밀번호가 들어 있으니 그대로 복사해 전해 주세요.' : '팀원에게 보낼 글입니다. 복사한 뒤 <b>비밀번호만 직접 적어서</b> 전해 주세요. (위에서 "새 비밀번호 만들기"를 누르면 비밀번호까지 자동으로 들어갑니다)' ?></p>
             <pre class="sfpc-share-t"><?= h(sfpc_team_share_text($t, $members)) ?></pre>
             <button type="button" class="btn sm primary js-share-copy">복사하기</button>
           </details>
@@ -222,6 +232,12 @@ sfpc_css();
   <?php endforeach; endif; ?>
 
   <script>
+  /* 팀 계정 비밀번호 보기 · 복사 (12/22) */
+  document.querySelectorAll('.sfpc-pwshow').forEach(function (box) {
+    var c = box.querySelector('.pw'), see = box.querySelector('.js-pwsee'), cp = box.querySelector('.js-pwcopy');
+    see.addEventListener('click', function () { var on = see.getAttribute('aria-pressed') !== 'true'; see.setAttribute('aria-pressed', on ? 'true' : 'false'); see.textContent = on ? '가리기' : '보기'; c.textContent = on ? c.dataset.pw : '••••••••'; });
+    cp.addEventListener('click', function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c.dataset.pw).then(function () { cp.textContent = '복사했습니다'; setTimeout(function () { cp.textContent = '복사'; }, 2000); }); });
+  });
   /* 팀 정보 복사하기 — 글 상자의 내용을 그대로 복사한다 */
   document.querySelectorAll('.js-share-copy').forEach(function (b) {
     b.addEventListener('click', function () {

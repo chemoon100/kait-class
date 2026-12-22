@@ -906,3 +906,7 @@ body:has(.abx) .foot-in b{color:#fff}
 .sfpc-pad button.w{font-size:14px; padding:0 14px}
 .sfpc-pad button:active{background:#5DCAA5; color:#04342C; border-color:#9FE1CB}
 @media (hover:none), (max-width:760px){ .sfpc-pad{display:flex} }
+
+/* ── 팀 계정 비밀번호 보기 (12/22) ── */
+.sfpc-pwshow{display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap}
+.sfpc-pwshow .pw{font-size:15px; letter-spacing:.06em; padding:2px 8px; border-radius:6px; background:rgba(127,119,221,.14); user-select:all}
