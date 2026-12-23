@@ -1847,7 +1847,8 @@ function sfpc_qna_dot(?array $u): string {
    · 보스에서는 연타를 한 판 한다. 끝났을 때 SFPC_MASH_MIN 번 이하면 무효 — 기록하지 않고 몇 번이든 다시 한다.
    · "넘어가기"를 누르면 0점으로 길만 열린다. 나중에 돌아와 도전할 수 있다.
    · 보스 순위는 모든 보스 점수의 합. 수료와는 상관없다 (수료는 문제만 본다). */
-const SFPC_BOSSES = ['bug' => '버그 대장', 'golem' => '조건문 골렘', 'snake' => '무한 루프 뱀', 'spaghetti' => '스파게티 괴물', 'oni' => '런타임 도깨비 왕'];
+/* 마지막 보스는 늘 도깨비 왕이고, 그 앞은 차례로 쓴다. 보스가 여섯이면 같은 보스가 두 번 나오지 않는다 (12/23, 거인 추가) */
+const SFPC_BOSSES = ['bug' => '버그 대장', 'golem' => '조건문 골렘', 'snake' => '무한 루프 뱀', 'spaghetti' => '스파게티 괴물', 'giant' => '스택 오버플로 거인', 'oni' => '런타임 도깨비 왕'];
 const SFPC_MASH_MIN = 5;           /* 이 횟수 이하로 끝난 판은 무효 */
 function sfpc_boss_every(): int { return max(1, (int)sfpc_setting('sfpc_boss_every')); }
 function sfpc_mash_sec(): int { return min(60, max(5, (int)sfpc_setting('sfpc_mash_sec'))); }
@@ -1875,7 +1876,7 @@ function sfpc_boss_kind(int $n): array {
   return [$k, SFPC_BOSSES[$k]];
 }
 /* 보스 게임 (12/21). 아직 만들지 않은 게임은 연타로 돌아간다. */
-const SFPC_GAMES = ['mash' => '스페이스 연타', 'maze' => '로봇 미로', 'type' => '단어 타자', 'cards' => '카드 정렬', 'box' => '상자 밀기', 'catch' => '값 받기'];
+const SFPC_GAMES = ['mash' => '스페이스 연타', 'maze' => '로봇 미로', 'type' => '단어 타자', 'rhythm' => '리듬 게임', 'cards' => '카드 정렬', 'box' => '상자 밀기', 'catch' => '값 받기'];
 const SFPC_GAMES_SOON = [];
 const SFPC_BOSS_TRIES = 2;         /* 보스마다 두 번까지. 더 좋은 기록이 남는다 */
 function sfpc_boss_game(int $b): string {
@@ -1925,20 +1926,25 @@ function sfpc_cards_replay(array $start, array $moves): int {
 function sfpc_cards_score(int $moves, int $min): int { return max(20, 100 - 12 * max(0, $moves - $min)); }
 
 /* ── 로봇 미로 ──
-   S 에서 떠나 열쇠 K 를 줍고 문 D 까지 간다. 모든 팀이 같은 미로. 걸음 수가 가장 짧은 길에 가까울수록 점수가 높다.
-   학생이 보낸 걸음(U D L R)을 서버가 그대로 따라가 본다 — 벽으로 가는 걸음이 하나라도 있으면 받지 않는다. */
+   S 에서 떠나 열쇠 K 를 모두 줍고 문 D 까지 간다. 모든 팀이 같은 미로. 걸음 수가 가장 짧은 길에 가까울수록 점수가 높다.
+   (12/23) 열쇠가 셋이라 줍는 순서를 스스로 정해야 한다 — 가까운 것부터 주우면 손해인 배치다 (가장 짧게 72걸음, 가까운 순서로는 100걸음).
+   < > ^ v 는 한쪽으로만 지나가는 문: 그 화살표 방향으로 움직일 때만 들어설 수 있다.
+   학생이 보낸 걸음(U D L R)을 서버가 그대로 따라가 본다 — 갈 수 없는 걸음이 하나라도 있으면 받지 않는다. */
 const SFPC_MAZE = [
-  '#################',
-  '#S#           # #',
-  '# #K### # # # # #',
-  '# #             #',
-  '# # # ### # # # #',
-  '# #             #',
-  '# ######### # # #',
-  '#     #   #   # #',
-  '# ### # # # # # #',
-  '#              D#',
-  '#################'];
+  '###################',
+  '#     #           #',
+  '##### ### ####### #',
+  '#   # <K#         #',
+  '# # ### # # # # # #',
+  '# #     #   #     #',
+  '# ####### ### ### #',
+  '# <          K#  D#',
+  '# # ####### # # ###',
+  '# #       #   #  K#',
+  '# ####### # # ### #',
+  '#    S      #     #',
+  '###################'];
+const SFPC_MAZE_ARROW = ['<' => 'L', '>' => 'R', '^' => 'U', 'v' => 'D'];
 const SFPC_STEP = ['U' => [-1, 0], 'D' => [1, 0], 'L' => [0, -1], 'R' => [0, 1]];
 function sfpc_grid_find(array $g, string $chars): array {
   $out = [];
@@ -1958,25 +1964,42 @@ function sfpc_grid_dist(array $g, array $from, array $to): int {
   }
   return -1;
 }
+/* 그 칸에 그 방향으로 들어설 수 있는지 */
+function sfpc_maze_can(int $r, int $c, string $dir): bool {
+  $ch = SFPC_MAZE[$r][$c] ?? '#';
+  if ($ch === '#') return false;
+  return !isset(SFPC_MAZE_ARROW[$ch]) || SFPC_MAZE_ARROW[$ch] === $dir;
+}
+/* 가장 짧은 걸음 수 — (자리, 주운 열쇠)를 상태로 너비 우선 탐색 */
 function sfpc_maze_min(): int {
   static $m = null; if ($m !== null) return $m;
-  $s = sfpc_grid_find(SFPC_MAZE, 'S')[0]; $k = sfpc_grid_find(SFPC_MAZE, 'K')[0]; $d = sfpc_grid_find(SFPC_MAZE, 'D')[0];
-  return $m = sfpc_grid_dist(SFPC_MAZE, $s, $k) + sfpc_grid_dist(SFPC_MAZE, $k, $d);
+  [$r0, $c0] = sfpc_grid_find(SFPC_MAZE, 'S')[0]; $keys = []; foreach (sfpc_grid_find(SFPC_MAZE, 'K') as $i => $k) $keys[$k[0] . ',' . $k[1]] = 1 << $i;
+  $full = (1 << count($keys)) - 1; $seen = ["$r0,$c0,0" => 0]; $q = [[$r0, $c0, 0]];
+  for ($h = 0; $h < count($q); $h++) {
+    [$r, $c, $mk] = $q[$h]; $n = $seen["$r,$c,$mk"];
+    if ($mk === $full && SFPC_MAZE[$r][$c] === 'D') return $m = $n;
+    foreach (SFPC_STEP as $dir => [$dr, $dc]) {
+      $r2 = $r + $dr; $c2 = $c + $dc; if (!sfpc_maze_can($r2, $c2, $dir)) continue;
+      $m2 = $mk | ($keys["$r2,$c2"] ?? 0); if (isset($seen["$r2,$c2,$m2"])) continue;
+      $seen["$r2,$c2,$m2"] = $n + 1; $q[] = [$r2, $c2, $m2];
+    }
+  }
+  return $m = -1;
 }
-/* 걸음을 따라가 본다. 열쇠를 줍고 문에 닿았으면 걸음 수, 아니면 -1 */
+/* 걸음을 따라가 본다. 열쇠를 모두 줍고 문에 닿았으면 걸음 수, 아니면 -1 */
 function sfpc_maze_replay(string $moves): int {
-  if ($moves === '' || strlen($moves) > 600 || !preg_match('/^[UDLR]+$/', $moves)) return -1;
-  [$r, $c] = sfpc_grid_find(SFPC_MAZE, 'S')[0]; $key = false;
+  if ($moves === '' || strlen($moves) > 900 || !preg_match('/^[UDLR]+$/', $moves)) return -1;
+  [$r, $c] = sfpc_grid_find(SFPC_MAZE, 'S')[0]; $need = count(sfpc_grid_find(SFPC_MAZE, 'K')); $got = [];
   for ($i = 0; $i < strlen($moves); $i++) {
     [$dr, $dc] = SFPC_STEP[$moves[$i]]; $r += $dr; $c += $dc;
-    $ch = SFPC_MAZE[$r][$c] ?? '#';
-    if ($ch === '#') return -1;
-    if ($ch === 'K') $key = true;
-    if ($ch === 'D' && $key) return $i === strlen($moves) - 1 ? $i + 1 : -1;   /* 문에 닿으면 거기서 끝나야 한다 */
+    if (!sfpc_maze_can($r, $c, $moves[$i])) return -1;
+    $ch = SFPC_MAZE[$r][$c];
+    if ($ch === 'K') $got["$r,$c"] = 1;
+    if ($ch === 'D' && count($got) === $need) return $i === strlen($moves) - 1 ? $i + 1 : -1;   /* 문에 닿으면 거기서 끝나야 한다 */
   }
   return -1;
 }
-function sfpc_maze_score(int $n, int $min): int { return max(20, 100 - 3 * max(0, $n - $min)); }
+function sfpc_maze_score(int $n, int $min): int { return max(20, 100 - 2 * max(0, $n - $min)); }
 
 /* ── 상자 밀기 ──
    @ 로봇 · $ 상자 · . 놓을 자리 · # 벽. 상자를 밀어 모두 자리에 놓는다 (당길 수는 없다).
@@ -2017,24 +2040,81 @@ function sfpc_box_replay(string $log): int {
 function sfpc_box_score(int $n, int $min): int { return max(20, 100 - 2 * max(0, $n - $min)); }
 
 /* ── 단어 타자 ──
-   큰 네모에 코드 낱말이 하나씩 뜬다. 다 치면 바로 다음 낱말. 정해진 시간 동안 친 낱말 수가 점수다 (SFPC_TYPE_FULL 개면 100점).
-   모든 팀이 같은 낱말 묶음을 받고 순서만 섞인다. 틀린 글자는 쳐지지 않는다 (감점 없음). */
-const SFPC_TYPE_SEC = 20;
-const SFPC_TYPE_FULL = 20;
+   큰 네모에 코드 낱말이 하나씩 뜬다. 낱말을 치고 Enter 를 눌러야 다음 낱말로 넘어간다 (12/23).
+     · 맞게 치고 Enter: +1점, 콤보 +1. 콤보가 5의 배수가 될 때마다 덤으로 +1점.
+     · 틀린 채로 Enter: -1점, 콤보는 0으로. (지우개로 고친 뒤 Enter 하면 된다)
+   점수 = 맞은 수 - 틀린 수 + 콤보 덤 (0 아래로는 내려가지 않는다). SFPC_TYPE_FULL 점이면 100점.
+   브라우저는 Enter 마다의 결과(1 맞음 · 0 틀림)를 차례로 보내고, 콤보와 점수는 서버가 센다. 모든 팀이 같은 낱말 묶음을 받고 순서만 섞인다. */
+const SFPC_TYPE_SEC = 30;
+const SFPC_TYPE_FULL = 25;
+const SFPC_COMBO_EVERY = 5;        /* 콤보 덤: 이만큼 이어질 때마다 +1 (타자 · 리듬) */
 const SFPC_TYPE_WORDS = ['print', 'input', 'int', 'float', 'str', 'for', 'while', 'if', 'else', 'elif', 'range', 'return', 'def', 'len', 'list', 'append', 'break', 'continue',
   'import', 'and', 'or', 'not', 'in', 'true', 'false', 'scanf', 'printf', 'include', 'main', 'void', 'char', 'double', 'sort', 'sum', 'max', 'min', 'split', 'map', 'stdio', 'define'];
 function sfpc_type_words(): array { $w = SFPC_TYPE_WORDS; shuffle($w); $w2 = SFPC_TYPE_WORDS; shuffle($w2); return array_merge($w, $w2); }
-function sfpc_type_score(int $n): int { return (int)min(100, round($n * 100 / SFPC_TYPE_FULL)); }
+/* Enter 결과 줄('1101…')을 세어 본다 → [맞은 수, 틀린 수, 콤보 덤, 가장 긴 콤보, 점] */
+function sfpc_type_count(string $seq): array {
+  $ok = 0; $bad = 0; $bonus = 0; $combo = 0; $best = 0;
+  for ($i = 0; $i < strlen($seq); $i++) {
+    if ($seq[$i] === '1') { $ok++; $combo++; $best = max($best, $combo); if ($combo % SFPC_COMBO_EVERY === 0) $bonus++; }
+    else { $bad++; $combo = 0; }
+  }
+  return [$ok, $bad, $bonus, $best, max(0, $ok - $bad + $bonus)];
+}
+function sfpc_type_score(int $pts): int { return (int)min(100, round($pts * 100 / SFPC_TYPE_FULL)); }
+
+/* ── 리듬 게임 (12/23, 카드 정렬 대신) ──
+   네 줄(D F J K)로 떨어지는 노트를 판정선에 닿을 때 누른다. 모든 팀이 같은 채보를 친다.
+     · 정확(P) 2점 · 좋음(G) 1점 · 놓침(M) 0점 · 노트가 없는데 누름(X) -1점. P · G 는 콤보 +1, M · X 는 콤보 0.
+     · 콤보가 5의 배수가 될 때마다 덤으로 +1점.
+   전부 정확일 때 점수의 SFPC_RHYTHM_FULL(85%)이면 100점.
+   채보: 마디마다 8칸(8분음표). 1~4 = 그 줄의 노트, a = 1·4 줄 함께, b = 2·3 줄 함께, . = 쉼.
+   브라우저는 판정을 차례로 보내고(PGMX…), 콤보와 점수는 서버가 센다. 실시간 게임이라 누른 때까지 따라가 보지는 않는다 — 나올 수 없는 값만 거른다. */
+const SFPC_RHYTHM_BPM = 120;
+const SFPC_RHYTHM_LEAD = 2;        /* 노트 없이 박자만 나오는 앞마디 수 */
+const SFPC_RHYTHM_FULL = 0.85;
+const SFPC_RHYTHM_CHART = [
+  '1...2...', '3...4...', '1...3...', '2...4...',
+  '1.2.3...', '4.3.2...', '1.3.2.4.', '1...4...',
+  '12..34..', '43..21..', '1.2.3.4.', '1234....',
+  'a...b...', '1.2.a...', '12.34.21', 'a...b.a.'];
+/* 채보를 노트 목록으로 — [[ms, 줄(0~3)], …] */
+function sfpc_rhythm_notes(): array {
+  static $memo = null; if ($memo !== null) return $memo;
+  $step = 60000 / SFPC_RHYTHM_BPM / 2; $out = [];
+  foreach (SFPC_RHYTHM_CHART as $bi => $bar) for ($k = 0; $k < 8; $k++) {
+    $ch = $bar[$k] ?? '.'; $t = (int)round((($bi + SFPC_RHYTHM_LEAD) * 8 + $k) * $step);
+    if ($ch >= '1' && $ch <= '4') $out[] = [$t, (int)$ch - 1];
+    elseif ($ch === 'a') { $out[] = [$t, 0]; $out[] = [$t, 3]; }
+    elseif ($ch === 'b') { $out[] = [$t, 1]; $out[] = [$t, 2]; }
+  }
+  return $memo = $out;
+}
+function sfpc_rhythm_ms(): int { return (int)round((count(SFPC_RHYTHM_CHART) + SFPC_RHYTHM_LEAD + 1) * 8 * 60000 / SFPC_RHYTHM_BPM / 2); }
+function sfpc_rhythm_max(): int { $n = count(sfpc_rhythm_notes()); return 2 * $n + intdiv($n, SFPC_COMBO_EVERY); }
+/* 판정 줄을 세어 본다 → [정확, 좋음, 놓침, 헛누름, 콤보 덤, 가장 긴 콤보, 점] */
+function sfpc_rhythm_count(string $seq): array {
+  $p = 0; $g = 0; $m = 0; $x = 0; $bonus = 0; $combo = 0; $best = 0;
+  for ($i = 0; $i < strlen($seq); $i++) {
+    $ch = $seq[$i];
+    if ($ch === 'P' || $ch === 'G') { $ch === 'P' ? $p++ : $g++; $combo++; $best = max($best, $combo); if ($combo % SFPC_COMBO_EVERY === 0) $bonus++; }
+    else { $ch === 'M' ? $m++ : $x++; $combo = 0; }
+  }
+  return [$p, $g, $m, $x, $bonus, $best, max(0, 2 * $p + $g + $bonus - $x)];
+}
+function sfpc_rhythm_score(int $pts): int { return (int)min(100, round($pts * 100 / max(1, sfpc_rhythm_max() * SFPC_RHYTHM_FULL))); }
 
 /* ── 값 받기 ──
-   좌우로 움직이며 떨어지는 1~5를 받고 폭탄은 피한다. 모든 팀에게 숫자마다 SFPC_CATCH_EACH 개씩, 폭탄 SFPC_CATCH_BOMBS 개가 떨어진다
+   좌우로 움직이며 떨어지는 1~5를 받고 폭탄은 피한다. (12/23) 칸 없이 부드럽게 움직인다 — 누르고 있을수록 빨라지고, 떼면 미끄러지다 멈춘다.
+   모든 팀에게 숫자마다 SFPC_CATCH_EACH 개씩, 폭탄 SFPC_CATCH_BOMBS 개가 떨어진다
    (받을 수 있는 합이 같다). 떨어지는 순서 · 자리는 브라우저가 무작위로 정한다. 폭탄을 SFPC_CATCH_LIVES 번 받으면 끝난다.
-   점수는 받은 값의 합 — 전체의 80%를 받으면 100점. 서버는 나올 수 없는 값만 거른다 (실시간 게임이라 한 칸씩 따라가 보지는 않는다). */
+   점수는 받은 값의 합 — 전체의 SFPC_CATCH_FULL(60%)을 받으면 100점 (관성이 생겨 어려워졌으므로 낮췄다. 로봇 연습으로 83~89). 서버는 나올 수 없는 값만 거른다 (실시간 게임이라 한 칸씩 따라가 보지는 않는다). */
 const SFPC_CATCH_SEC = 30;
 const SFPC_CATCH_EACH = 8;
 const SFPC_CATCH_BOMBS = 12;
 const SFPC_CATCH_LIVES = 3;
-function sfpc_catch_score(int $sum): int { return (int)min(100, round($sum * 100 / (SFPC_CATCH_EACH * 15 * 0.8))); }
+const SFPC_CATCH_FULL = 0.6;
+function sfpc_catch_need(): int { return (int)round(SFPC_CATCH_EACH * 15 * SFPC_CATCH_FULL); }
+function sfpc_catch_score(int $sum): int { return (int)min(100, round($sum * 100 / max(1, sfpc_catch_need()))); }
 
 /* 팀의 보스별 줄. [보스 번호 => 줄] */
 function sfpc_mash_rows(int $teamId): array {

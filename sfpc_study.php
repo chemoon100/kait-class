@@ -116,6 +116,7 @@ foreach ($probs as $i => $p) {
       <?php else: ?><span>수료까지 <?= count($need) - $got ?>문제</span><?php endif; ?></div>
     <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= count($need) ?>" aria-valuenow="<?= $got ?>"><i style="width:<?= $pct ?>%"></i></div>
     <div class="n"><?= $got ?> / <?= count($need) ?></div>
+    <button type="button" class="sfpc-snd" id="sndBtn" aria-label="소리 켜고 끄기"></button>
   </div>
 
   <?php if (!$probs): ?>
@@ -135,6 +136,8 @@ foreach ($probs as $i => $p) {
 <?php if ($probs): ?>
 <script src="<?= asset('sfpc_char.js') ?>"></script>
 <script src="<?= asset('sfpc_boss.js') ?>"></script>
+<script src="<?= asset('sfpc_sound.js') ?>"></script>
+<script>SfpcSound.bind(document.getElementById('sndBtn')); SfpcSound.bgm('map');   /* 배경 음악 — 화면을 처음 누른 뒤부터 나온다 (12/23) */</script>
 <script>
 (function () {
   'use strict';

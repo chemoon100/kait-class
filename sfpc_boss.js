@@ -19,6 +19,8 @@
       x: [[0, 0, 7, 5, '#3B6D11'], [1, 1, 5, 3, '#639922'], [1, 2, 2, 2, 'E'], [4, 2, 2, 2, 'E'], [0, 5, 1, 2, '#fff'], [3, 5, 1, 2, '#fff'], [6, 5, 1, 2, '#fff'], [3, 7, 1, 2, '#E24B4A'], [10, 12, 5, 2, '#97C459'], [14, 10, 2, 2, '#97C459']] },
     spaghetti: { p: { p: '#534AB7', y: '#FAC775', t: '#5DCAA5', E: '#fff', m: '#26215C', k: '#E24B4A' }, r: [
       'y..t....', '.y..tppp', '..yppppp', '..ppEEpp', '.pppEkpp', '.ppppppp', '.pppppEp', 't.pppppp', '.t.pmmmm', '..tppmpm', '.t..pppp', 't...p.p.', 'y..t.y..', '.y..t..y'] },
+    giant: { p: { d: '#633806', O: '#EF9F27', o: '#BA7517', E: '#5DCAA5' }, r: [                    /* 상자를 쌓아 올린 거인 (12/23) */
+      '....dddd', '....dOOO', '....dOOO', '..dddddd', '..dOOOOO', '..dOEEOO', '..dOEEOO', 'dddddddd', 'dOOOOOOO', 'dOoooooO', 'dOoOOOoO', 'dOOOOOOO', 'dddddddd', '.dd..dd.'] },
     oni: { p: { r: '#A32D2D', R: '#501313', h: '#FAC775', E: '#fff', w: '#F1EFE8', f: '#EF9F27' }, r: [
       'h.......', 'hh...f..', '.hh.rrrr', '..hrrrrr', '..rrrrrr', '.rRREErr', '.rrRREEr', '.rrrrrrr', '.rrwRwRw', '.rrwRwRw', 'rrrrrrrr', 'rr.rrrrr', 'RR.rr.rr', '...RR.RR'] }
   };

@@ -1186,7 +1186,7 @@ sfpc_css('../');
     <label class="small">문제 <input type="number" name="boss_every" min="1" max="50" value="<?= sfpc_boss_every() ?>" style="width:70px"> 개마다 보스</label>
     <label class="small">연타 한 판 <input type="number" name="mash_sec" min="5" max="60" value="<?= sfpc_mash_sec() ?>" style="width:70px"> 초</label>
     <label class="small">보스 자리 <input type="text" name="boss_at" value="<?= h(sfpc_setting('sfpc_boss_at')) ?>" placeholder="예: 7,12,19,27,35,40" style="width:190px"></label>
-    <label class="small">보스별 게임 <input type="text" name="boss_games" value="<?= h(sfpc_setting('sfpc_boss_games')) ?>" placeholder="예: mash,cards,mash" style="width:230px"></label>
+    <label class="small">보스별 게임 <input type="text" name="boss_games" value="<?= h(sfpc_setting('sfpc_boss_games')) ?>" placeholder="예: mash,maze,type,rhythm,box,catch" style="width:230px"></label>
     <button class="btn sm">저장</button>
     <span class="small muted" style="flex-basis:100%">지금 보스 <?= sfpc_boss_count() ?>마리 (<?= h(implode(', ', array_map(fn($e, $k) => $e . '번 뒤 ' . SFPC_GAMES[sfpc_boss_game($k + 1)], sfpc_boss_ends(), array_keys(sfpc_boss_ends())))) ?>)
       · "보스 자리"를 적으면 그 번호 문제 뒤에 보스가 서고, 비우면 "몇 개마다"를 씁니다

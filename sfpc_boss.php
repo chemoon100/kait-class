@@ -38,8 +38,10 @@ $after = function () use ($team, $b, $total): string {
 $gameData = [
   'maze'  => fn() => ['grid' => SFPC_MAZE],
   'box'   => fn() => ['grid' => SFPC_BOX],
-  'type'  => fn() => ['words' => sfpc_type_words(), 'sec' => SFPC_TYPE_SEC, 'full' => SFPC_TYPE_FULL],
-  'catch' => fn() => ['sec' => SFPC_CATCH_SEC, 'each' => SFPC_CATCH_EACH, 'bombs' => SFPC_CATCH_BOMBS, 'lives' => SFPC_CATCH_LIVES],
+  'type'  => fn() => ['words' => sfpc_type_words(), 'sec' => SFPC_TYPE_SEC, 'full' => SFPC_TYPE_FULL, 'every' => SFPC_COMBO_EVERY],
+  'rhythm' => fn() => ['notes' => sfpc_rhythm_notes(), 'bpm' => SFPC_RHYTHM_BPM, 'lead' => SFPC_RHYTHM_LEAD, 'bars' => count(SFPC_RHYTHM_CHART) + SFPC_RHYTHM_LEAD, 'ms' => sfpc_rhythm_ms(),
+                       'max' => sfpc_rhythm_max(), 'need' => (int)ceil(sfpc_rhythm_max() * SFPC_RHYTHM_FULL), 'every' => SFPC_COMBO_EVERY],
+  'catch' => fn() => ['sec' => SFPC_CATCH_SEC, 'each' => SFPC_CATCH_EACH, 'bombs' => SFPC_CATCH_BOMBS, 'lives' => SFPC_CATCH_LIVES, 'need' => sfpc_catch_need()],
 ];
 $NEWGAME = isset($gameData[$game]);
 
@@ -91,12 +93,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
            : ($game === 'maze' ? '가장 짧은 길보다 ' . $over . '걸음 더 걸었습니다.' : '가장 적은 횟수보다 ' . $over . '번 더 움직였습니다.'));
       jout($record($score, $n, $txt) + ['cnt' => $n, 'msg' => $msg, 'over' => $over]);
     }
-    if ($game === 'type') {
-      $n = max(0, min((int)($_POST['n'] ?? 0), count(SFPC_TYPE_WORDS) * 2, ($el + 2) * 3));     /* 1초에 낱말 3개보다 빠를 수는 없다 */
-      if ($el > SFPC_TYPE_SEC + SFPC_MASH_GRACE + 30) $n = 0;
-      if ($n < 1) { db()->prepare("UPDATE sfpc_mash SET cur_at = '' WHERE id = ?")->execute([$row['id']]); jout(['ok' => true, 'void' => true, 'msg' => '낱말을 하나도 치지 못한 판은 기록하지 않습니다. 다시 도전하세요!']); }
-      $score = sfpc_type_score($n);
-      jout($record($score, $n, '낱말 ' . $n . '개') + ['cnt' => $n, 'msg' => '낱말 ' . $n . '개 · ' . $score . '점!' . ($n >= SFPC_TYPE_FULL ? ' 보스를 물리쳤습니다.' : ' (' . SFPC_TYPE_FULL . '개면 100점)')]);
+    if ($game === 'type') {                              /* Enter 마다의 결과를 받아 서버가 센다 */
+      $seq = (string)($_POST['r'] ?? ''); if (strlen($seq) > 240 || !preg_match('/^[01]*$/', $seq)) $seq = '';
+      [$ok, $bad, $bonus, $best, $pts] = sfpc_type_count($seq);
+      if ($ok > ($el + 2) * 3 || $el > SFPC_TYPE_SEC + SFPC_MASH_GRACE + 30) { $ok = 0; $pts = 0; }     /* 1초에 낱말 3개보다 빠를 수는 없다 */
+      if ($ok < 1) { db()->prepare("UPDATE sfpc_mash SET cur_at = '' WHERE id = ?")->execute([$row['id']]); jout(['ok' => true, 'void' => true, 'msg' => '낱말을 하나도 맞히지 못한 판은 기록하지 않습니다. 다시 도전하세요!']); }
+      $score = sfpc_type_score($pts);
+      jout($record($score, $pts, '맞음 ' . $ok . ' · 오타 ' . $bad . ' · 콤보 덤 ' . $bonus) + ['cnt' => $pts,
+        'msg' => $pts . '점 → ' . $score . '점! (맞음 ' . $ok . ' · 오타 ' . $bad . ' · 콤보 덤 ' . $bonus . ' · 가장 긴 콤보 ' . $best . ')' . ($pts >= SFPC_TYPE_FULL ? ' 보스를 물리쳤습니다.' : ' ' . SFPC_TYPE_FULL . '점을 모으면 100점입니다.')]);
+    }
+    if ($game === 'rhythm') {                            /* 판정을 차례로 받아 서버가 센다 */
+      $seq = (string)($_POST['r'] ?? ''); $notes = sfpc_rhythm_notes();
+      if (strlen($seq) > count($notes) + 400 || !preg_match('/^[PGMX]*$/', $seq)) $seq = '';
+      [$p, $g, $m, $x, $bonus, $best, $pts] = sfpc_rhythm_count($seq);
+      $due = count(array_filter($notes, fn($n) => $n[0] <= ($el + 4) * 1000));            /* 그 시간까지 나온 노트보다 많이 칠 수는 없다 */
+      if ($p + $g + $m > count($notes) || $p + $g > $due || $el > sfpc_rhythm_ms() / 1000 + SFPC_MASH_GRACE + 30) { $p = $g = 0; $pts = 0; }
+      if ($p + $g < 1) { db()->prepare("UPDATE sfpc_mash SET cur_at = '' WHERE id = ?")->execute([$row['id']]); jout(['ok' => true, 'void' => true, 'msg' => '노트를 하나도 맞히지 못한 판은 기록하지 않습니다. 다시 도전하세요!']); }
+      $score = sfpc_rhythm_score($pts);
+      jout($record($score, $pts, '정확 ' . $p . ' · 좋음 ' . $g . ' · 놓침 ' . $m) + ['cnt' => $pts,
+        'msg' => $pts . '점 → ' . $score . '점! (정확 ' . $p . ' · 좋음 ' . $g . ' · 놓침 ' . $m . ' · 헛누름 ' . $x . ' · 콤보 덤 ' . $bonus . ' · 가장 긴 콤보 ' . $best . ')' . ($score >= 100 ? ' 보스를 물리쳤습니다.' : '')]);
     }
     if ($game === 'catch') {
       $sum = 0; $got = [];
@@ -139,16 +154,19 @@ sfpc_css();
 ?>
 <div class="sfpc-world sfpc-arena">
   <div class="sfpc-arena-h">
+    <button type="button" class="sfpc-snd" id="sndBtn" aria-label="소리 켜고 끄기"></button>
     <span class="tag">WORLD <?= $b ?> BOSS</span>
     <h1><?= h($bname) ?></h1>
     <?php if ($game === 'maze'): ?>
-    <p>방향키로 로봇을 움직여 <b>열쇠</b>를 줍고 <b>문</b>까지 가세요. 걸음 수가 적을수록 점수가 높습니다. 두 번까지 도전하고 더 좋은 기록이 남습니다.</p>
+    <p>방향키로 로봇을 움직여 <b>열쇠 <?= count(sfpc_grid_find(SFPC_MAZE, 'K')) ?>개</b>를 모두 줍고 <b>문</b>까지 가세요. 걸음 수가 적을수록 점수가 높습니다 — <b>어느 열쇠부터 주울지</b> 잘 정하세요. 파란 화살표 문은 <b>그 방향으로만</b> 지나갈 수 있습니다. 두 번까지 도전.</p>
     <?php elseif ($game === 'box'): ?>
-    <p>방향키로 로봇을 움직여 <b>상자</b>를 모두 <b>노란 자리</b>에 밀어 넣으세요. 적게 움직일수록 점수가 높습니다. <kbd>Z</kbd> 무르기 · <kbd>X</kbd> 처음부터 — 되돌려도 움직인 횟수는 줄지 않습니다.</p>
+    <p>방향키로 로봇을 움직여 <b>상자</b>를 모두 <b>노란 자리</b>에 밀어 넣으세요. 적게 움직일수록 점수가 높습니다. <kbd>Z</kbd> 무르기 · <kbd>X</kbd> 처음부터 — 되돌려도 움직인 횟수는 줄지 않습니다. 더 움직일 수 없게 낀 상자는 <b>빨갛게</b> 바뀝니다.</p>
     <?php elseif ($game === 'type'): ?>
-    <p>큰 네모에 뜨는 낱말을 <?= SFPC_TYPE_SEC ?>초 동안 최대한 많이 치세요. 다 치면 바로 다음 낱말이 나옵니다. 한/영 상태와 상관없이 영어 자판 그대로 치면 됩니다.</p>
+    <p>낱말을 치고 <kbd>Enter</kbd> 를 누르면 공격! 맞으면 <b>+1점</b>, 오타가 있는 채로 누르면 <b>-1점</b>입니다 (<kbd>←</kbd> 지우개로 고칠 수 있습니다). 연속으로 맞히면 <b>콤보</b>가 쌓이고 <?= SFPC_COMBO_EVERY ?>콤보마다 덤 +1점. <?= SFPC_TYPE_SEC ?>초, 한/영 상태와 상관없이 영어 자판 그대로 치면 됩니다.</p>
+    <?php elseif ($game === 'rhythm'): ?>
+    <p>떨어지는 노트가 <b>흰 선</b>에 닿을 때 <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> 를 누르세요. 정확 2점 · 좋음 1점, 노트가 없는데 누르면 -1점입니다. 연속으로 맞히면 <b>콤보</b>가 쌓이고 <?= SFPC_COMBO_EVERY ?>콤보마다 덤 +1점. 약 <?= (int)round(sfpc_rhythm_ms() / 1000) ?>초, 두 번까지 도전.</p>
     <?php elseif ($game === 'catch'): ?>
-    <p>← → 로 움직여 떨어지는 숫자를 받으세요. 받은 숫자만큼 점수가 오릅니다. <b>폭탄</b>을 <?= SFPC_CATCH_LIVES ?>번 받으면 끝납니다. <?= SFPC_CATCH_SEC ?>초, 두 번까지 도전.</p>
+    <p>← → 로 움직여 떨어지는 숫자를 받으세요. <b>누르고 있을수록 빨라지고, 떼면 미끄러지다 멈춥니다.</b> 받은 숫자만큼 점수가 오릅니다. <b>폭탄</b>을 <?= SFPC_CATCH_LIVES ?>번 받으면 끝납니다. <?= SFPC_CATCH_SEC ?>초, 두 번까지 도전.</p>
     <?php elseif ($game === 'cards'): ?>
     <p>카드를 작은 수부터 차례로 놓으세요. <b>이어진 카드 몇 장을 골라 통째로 뒤집을 수 있습니다.</b> 적게 뒤집을수록 점수가 높습니다. 두 번까지 도전하고 더 좋은 기록이 남습니다.</p>
     <?php else: ?>
@@ -157,13 +175,17 @@ sfpc_css();
   </div>
   <?php if ($NEWGAME): ?>
   <canvas id="gm" width="1000" height="460" tabindex="0" role="img" aria-label="<?= h(SFPC_GAMES[$game]) ?> 게임 화면"></canvas>
-  <?php if ($game !== 'type'): ?>
+  <?php if ($game === 'box'): ?>
+  <div class="sfpc-tools" id="gmTools"><button type="button" data-k="z">↶ 무르기 <kbd>Z</kbd></button><button type="button" data-k="x">⟲ 처음부터 <kbd>X</kbd></button></div>
+  <?php endif; ?>
+  <?php if ($game === 'rhythm'): ?>
+  <div class="sfpc-pad rh" id="gmPad" aria-label="화면 단추"><button type="button" data-k="d">D</button><button type="button" data-k="f">F</button><button type="button" data-k="j">J</button><button type="button" data-k="k">K</button></div>
+  <?php elseif ($game !== 'type'): ?>
   <div class="sfpc-pad" id="gmPad" aria-label="화면 단추">
     <?php if ($game !== 'catch'): ?><button type="button" data-k="ArrowUp">▲</button><?php endif; ?>
     <button type="button" data-k="ArrowLeft">◀</button>
     <?php if ($game !== 'catch'): ?><button type="button" data-k="ArrowDown">▼</button><?php endif; ?>
     <button type="button" data-k="ArrowRight">▶</button>
-    <?php if ($game === 'box'): ?><button type="button" data-k="z" class="w">무르기</button><button type="button" data-k="x" class="w">처음부터</button><?php endif; ?>
   </div>
   <?php endif; ?>
   <?php elseif ($game === 'cards'): ?>
@@ -186,10 +208,18 @@ sfpc_css();
 </div>
 <script src="<?= asset('sfpc_char.js') ?>"></script>
 <script src="<?= asset('sfpc_boss.js') ?>"></script>
+<script src="<?= asset('sfpc_sound.js') ?>"></script>
+<script>
+SfpcSound.bind(document.getElementById('sndBtn'));
+<?php /* 배경 음악 — 보스마다 빠르기와 조가 조금씩 다르다. 리듬 게임은 제 반주가 있어 뺀다 */
+$bgm = $game === 'rhythm' ? null : ['tempo' => 140 + 4 * (($b - 1) % 6), 'shift' => [0, 2, -3, 0, 3, 5][($b - 1) % 6]]; ?>
+<?php if ($bgm && !$NEWGAME): ?>SfpcSound.bgm('boss', <?= json_encode($bgm) ?>);<?php endif; ?>
+
+</script>
 <?php if ($NEWGAME): ?>
 <script>
 window.SFPC_GAME = <?= json_encode([
-  'game' => $game, 'kind' => $kind, 'me' => $char, 'done' => $st === 'done', 'team' => (bool)$team, 'next' => $nextUrl, 'left' => $left,
+  'game' => $game, 'kind' => $kind, 'bgm' => $bgm, 'me' => $char, 'done' => $st === 'done', 'team' => (bool)$team, 'next' => $nextUrl, 'left' => $left,
   'csrf' => sfpc_csrf_field(),
   'init' => $game === 'maze' || $game === 'box' ? $gameData[$game]() : null,                       /* 시작 전에도 판을 보여 준다 */
   'preview' => $team ? null : $gameData[$game]() + ['min' => $game === 'maze' ? sfpc_maze_min() : ($game === 'box' ? SFPC_BOX_MIN : 0)],   /* 운영진 연습: 서버를 거치지 않는다 */
@@ -351,7 +381,7 @@ window.SFPC_GAME = <?= json_encode([
   }
   function tap() {
     if (state !== 'play') return;
-    cnt++; hit = 1; lunge = 1;
+    cnt++; hit = 1; lunge = 1; if (window.SfpcSound) SfpcSound.sfx('tap', cnt);
     if (pops.length < 30) pops.push({ x: 640 + Math.random() * 180, y: 150 + Math.random() * 120, l: 1, v: cnt });
     if (cnt >= TARGET) down = true;
   }
