@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 25;
+const SFPC_SCHEMA = 26;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -242,6 +242,11 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
   if (!in_array('account_pw_at', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
     db()->exec("ALTER TABLE sfpc_teams ADD COLUMN account_pw_at TEXT NOT NULL DEFAULT ''");
   }
+  /* 26 — 붙여넣기 시도 (12/23). 막힌 붙여넣기 창이 뜨는 순간 한 줄씩 남긴다 (제출하지 않아도 남는다). */
+  db()->exec("CREATE TABLE IF NOT EXISTS sfpc_paste_try (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, problem_id INTEGER NOT NULL, set_id INTEGER NOT NULL DEFAULT 0,
+      kind TEXT NOT NULL DEFAULT 'paste', created_at TEXT NOT NULL)");
+  db()->exec("CREATE INDEX IF NOT EXISTS idx_sfpc_paste_try_user ON sfpc_paste_try(user_id, id)");
   /* 25 — 팀 계정 비밀번호를 지도교사가 다시 볼 수 있게 암호화해 둔다 (12/22). 비어 있으면 볼 수 없는 비밀번호(전에 정한 것 · 팀원이 스스로 바꾼 것). */
   if (!in_array('account_pw_enc', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
     db()->exec("ALTER TABLE sfpc_teams ADD COLUMN account_pw_enc TEXT NOT NULL DEFAULT ''");
@@ -1320,6 +1325,53 @@ function sfpc_paste_allowed(int $setId): ?bool {
   $k = ['sfpc_study' => 'sfpc_paste_study', 'sfpc_ready' => 'sfpc_paste_ready', 'sfpc_contest' => 'sfpc_paste_contest'][sfpc_set_stage($setId)] ?? null;
   return $k === null ? null : sfpc_setting($k) !== '0';
 }
+/* ── AI 사용 금지 안내 (12/23, 운영협의회 피드백) ──
+   기출문제 · 공부하기 · 준비하기 · 도전하기의 문제 목록과 문제 화면에 둔다. 잡아내려는 것이 아니라 미리 알리려는 것이다.
+     · 띠: 화면 위에 붙어 늘 보인다.
+     · 들어올 때의 창: "확인했습니다"를 눌러야 화면이 보인다. 준비하기 · 도전하기는 회차마다, 기출 · 공부하기는 브라우저마다 하루 한 번.
+     · 붙여넣기 창: 바깥에서 복사한 글을 붙여넣으려 할 때만 뜬다 (judge.js). 이 사이트 안에서 복사한 글에는 뜨지 않는다.
+   기출문제는 연습이라 "실격"을 말하지 않는다. */
+function sfpc_ai_stage(int $setId): string {
+  if ($setId <= 0) return '';
+  if ($setId === sfpc_kichul_set()) return 'kichul';
+  return ['sfpc_study' => 'study', 'sfpc_ready' => 'ready', 'sfpc_contest' => 'contest'][sfpc_set_stage($setId)] ?? '';
+}
+function sfpc_ai_text(string $stage): string { return 'AI 사용은 금지입니다.' . ($stage === 'kichul' ? '' : ' 적발되면 실격 처리됩니다.'); }
+/* 붙여넣기를 막을 때 창에 쓰는 글 (첫 줄이 제목) */
+function sfpc_ai_paste_text(string $stage): string {
+  return "바깥에서 복사한 글은 붙여넣을 수 없습니다.\n" . sfpc_ai_text($stage) . "\n이 사이트의 코드 · 문제 · 예제는 붙여넣을 수 있습니다. 그 밖의 글은 직접 입력해 주세요.\n붙여넣기 시도는 기록됩니다.";
+}
+/* 띠와 들어올 때의 창. $key = 창을 다시 띄우는 단위 (회차 번호, 또는 비우면 오늘 날짜) */
+function sfpc_ai_notice(string $stage, ?array $u, string $key = ''): void {
+  if ($stage === '') return;
+  $txt = sfpc_ai_text($stage); $name = ['kichul' => '기출문제', 'study' => '공부하기', 'ready' => '준비하기', 'contest' => '도전하기'][$stage] ?? '';
+  $ack = 'sfpcAi_' . (int)($u['id'] ?? 0) . '_' . $stage . '_' . ($key !== '' ? preg_replace('/[^A-Za-z0-9]/', '', $key) : date('Ymd')); ?>
+  <div class="sfpc-aiban" id="aiBan" role="note"><span class="ic" aria-hidden="true">!</span><b><?= h($txt) ?></b></div>
+  <div class="sfpc-ai-modal entry" id="aiEntry" role="alertdialog" aria-modal="true" aria-labelledby="aiEntryT" hidden>
+    <div class="in"><div class="ic" aria-hidden="true">!</div>
+      <h2 id="aiEntryT"><?= h($name) ?> 안내</h2>
+      <div class="body"><p class="big"><?= h($txt) ?></p></div>
+      <button type="button" class="ok" id="aiEntryOk">확인했습니다</button></div>
+  </div>
+  <script>
+  (function () {
+    var KEY = <?= json_encode($ack) ?>, m = document.getElementById('aiEntry'), ok = document.getElementById('aiEntryOk'), ban = document.getElementById('aiBan');
+    function seen() { try { if (localStorage.getItem(KEY)) return true; } catch (e) {} return document.cookie.indexOf(KEY + '=1') >= 0; }
+    function mark() { try { localStorage.setItem(KEY, '1'); } catch (e) {} document.cookie = KEY + '=1; path=/; max-age=' + (30 * 86400) + '; samesite=lax'; }
+    /* 띠는 위쪽 띠(남은 시간 등) 바로 아래에 붙는다 */
+    function place() { var bar = document.querySelector('.sfpc-bar'); ban.style.top = (bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0) + 'px'; }
+    place(); window.addEventListener('resize', place); window.addEventListener('load', place);
+    if (seen()) return;
+    function trap(e) { if (e.target === ok && (e.key === 'Enter' || e.key === ' ')) return; e.preventDefault(); e.stopPropagation(); ok.focus(); }
+    m.hidden = false; document.documentElement.classList.add('sfpc-ai-lock'); document.addEventListener('keydown', trap, true);
+    setTimeout(function () { ok.focus(); }, 0);
+    ok.addEventListener('click', function () { mark(); m.hidden = true; document.documentElement.classList.remove('sfpc-ai-lock'); document.removeEventListener('keydown', trap, true); });
+  })();
+  </script>
+<?php }
+/* 문제 화면 · 회차 화면에서 창을 다시 띄우는 단위 — 준비하기 · 도전하기는 회차 번호 */
+function sfpc_ai_key(int $setId): string { $r = sfpc_round_by_set($setId); return $r ? 'r' . (int)$r['id'] : ''; }
+
 const SFPC_STAGE_NAME = ['sfpc_study' => '공부하기', 'sfpc_ready' => '준비하기', 'sfpc_contest' => '도전하기', 'sfpc_practice' => '연습', 'sfpc_board' => '스코어보드'];
 /* 새 공지가 있으면 깜빡이는 상자 + 그 자리에서 읽는 창 (공부하기 지도 · 준비하기 · 도전하기에 놓는다) */
 function sfpc_notice_box(array $u, string $focusId = ''): void {

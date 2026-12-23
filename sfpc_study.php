@@ -60,6 +60,7 @@ $mash   = $team ? sfpc_mash_rows((int)$team['id']) : [];
 $passed = $team ? sfpc_boss_passed((int)$team['id']) : PHP_INT_MAX;   /* 운영진 미리 보기는 모두 열려 있다 */
 $char   = $team ? sfpc_char_of($team) : sfpc_char_default((int)$u['id']);
 
+sfpc_ai_notice('study', $u);   /* AI 사용 금지 안내 (12/23) */
 if (($_GET['view'] ?? '') === 'list'): ?>
 <div class="wrap narrow sfpc-st-listpage">
   <div class="sfpc-st-prog<?= $done ? ' done' : '' ?>">

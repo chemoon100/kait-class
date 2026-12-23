@@ -57,6 +57,7 @@ $site = site_name();
 <?php $fav = site_image_url('favicon'); if ($fav !== ''): ?><link rel="icon" href="<?= $fav ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?= asset('style.css') ?>">
 <link rel="stylesheet" href="<?= asset('sfpc.css') ?>">
+<script src="<?= asset('sfpc_clip.js') ?>"></script>
 <link rel="preload" href="<?= asset('fonts/Galmuri11-Bold.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{

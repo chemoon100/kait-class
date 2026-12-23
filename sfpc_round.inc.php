@@ -21,6 +21,7 @@ $boardOn = sfpc_setting('sfpc_board_open') === '1' || sfpc_setting('sfpc_board_u
 page_head(['title' => $NAME, 'root' => '', 'user' => $u, 'nav' => $MAIN ? 'sfpc_contest' : 'sfpc_ready']);
 sfpc_css();
 if (!sfpc_gate($MAIN ? 'sfpc_contest_open' : 'sfpc_ready_open', $NAME, $u)) { page_foot(); exit; }
+if ($team || is_admin($u)) sfpc_ai_notice($MAIN ? 'contest' : 'ready', $u, $round ? 'r' . (int)$round['id'] : '');   /* AI 사용 금지 안내 (12/23) — 회차마다 한 번 확인 */
 
 if (!$team && !is_admin($u)) { ?>
 <div class="wrap narrow">

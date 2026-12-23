@@ -195,6 +195,7 @@ function page_head(array $o): void {
 <?php endif; ?>
 <?php endif; ?>
 <script>window.API = <?= json_encode($root . 'api.php') ?>;</script>
+<script src="<?= asset('sfpc_clip.js', $root) ?>"></script><?php /* 이 사이트 안에서 복사한 글을 기억한다 — 붙여넣기를 막은 문제 화면에서도 내부 복사는 되게 (12/23) */ ?>
 </head>
 <body>
 

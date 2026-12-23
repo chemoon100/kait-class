@@ -1436,6 +1436,23 @@ sfpc_css('../');
                LEFT JOIN sfpc_coaches c ON c.user_id = l.coach_user_id
                WHERE $w ORDER BY l.id DESC LIMIT 300", $a);
 ?>
+  <?php /* 붙여넣기 시도 (12/23) — 막힌 붙여넣기 창이 뜬 횟수. 제출하지 않아도 남는다 */
+    $ptRows = all("SELECT p.user_id, COUNT(*) n, MAX(p.created_at) last_at, COUNT(DISTINCT p.problem_id) probs, u.login_id, u.name, t.team_name
+                   FROM sfpc_paste_try p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN sfpc_teams t ON t.account_user_id = p.user_id AND t.contest = ?
+                   GROUP BY p.user_id ORDER BY n DESC, last_at DESC LIMIT 200", [SFPC_CONTEST]); ?>
+  <details class="card pad" id="pasteTries" style="margin-bottom:14px"<?= $ptRows ? ' open' : '' ?>>
+    <summary><b>붙여넣기 시도</b> <span class="small muted">바깥에서 복사한 글을 붙여넣으려 해서 안내 창이 뜬 횟수 · <?= count($ptRows) ?>계정</span></summary>
+    <?php if (!$ptRows): ?><p class="small muted" style="margin:10px 0 0">아직 없습니다.</p><?php else: ?>
+    <div class="scrollx" style="border:0; margin-top:10px"><table class="list">
+      <thead><tr><th>팀 · 계정</th><th class="num">시도</th><th class="num">문제 수</th><th>마지막</th></tr></thead><tbody>
+      <?php foreach ($ptRows as $r): ?>
+        <tr><td><?= h($r['team_name'] ?: ($r['name'] ?: '?')) ?> <span class="small muted"><?= h((string)$r['login_id']) ?></span></td>
+          <td class="num"><b><?= (int)$r['n'] ?></b></td><td class="num"><?= (int)$r['probs'] ?></td><td class="small"><?= h(substr((string)$r['last_at'], 5, 11)) ?></td></tr>
+      <?php endforeach; ?></tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">이 사이트 안에서 복사한 글(자기 코드 · 문제 · 예제)을 붙여넣은 것은 세지 않습니다. 실수로 한두 번 뜬 것일 수 있으니 횟수만으로 판단하지 마세요.</p>
+    <?php endif; ?>
+  </details>
+
   <div class="sfpc-subtabs" style="margin-bottom:14px">
     <a class="<?= $only === '' ? 'on' : '' ?>" href="?tab=log">전체</a>
     <a class="<?= $only === 'admin' ? 'on' : '' ?>" href="?tab=log&by=admin">운영진이 바꾼 것만</a>

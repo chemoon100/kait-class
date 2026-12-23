@@ -910,3 +910,23 @@ body:has(.abx) .foot-in b{color:#fff}
 /* ── 팀 계정 비밀번호 보기 (12/22) ── */
 .sfpc-pwshow{display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap}
 .sfpc-pwshow .pw{font-size:15px; letter-spacing:.06em; padding:2px 8px; border-radius:6px; background:rgba(127,119,221,.14); user-select:all}
+
+/* ── AI 사용 금지 안내 · 붙여넣기 창 (12/23) ── */
+.sfpc-aiban{position:sticky; top:0; z-index:39; display:flex; align-items:center; justify-content:center; gap:10px; padding:9px 16px; background:#A32D2D; color:#fff; font-size:14.5px; letter-spacing:.01em; border-bottom:2px solid #F09595; box-shadow:0 2px 10px rgba(0,0,0,.28)}
+.sfpc-aiban .ic{flex:none; width:22px; height:22px; border-radius:50%; background:#fff; color:#A32D2D; font-weight:800; display:inline-flex; align-items:center; justify-content:center; animation:sfpcAiPulse 1.6s ease-in-out infinite}
+.sfpc-aiban b{font-weight:700}
+@keyframes sfpcAiPulse{0%,100%{transform:scale(1); box-shadow:0 0 0 0 rgba(255,255,255,.55)} 50%{transform:scale(1.12); box-shadow:0 0 0 7px rgba(255,255,255,0)}}
+.sfpc-ai-modal{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,4,18,.82)}
+.sfpc-ai-modal[hidden]{display:none}
+.sfpc-ai-modal.entry{background:rgba(8,4,18,.97)}
+.sfpc-ai-modal .in{width:min(480px, 100%); background:#fff; color:#1F1B3A; border-radius:16px; padding:28px 26px 24px; text-align:center; border-top:8px solid #A32D2D; box-shadow:0 18px 60px rgba(0,0,0,.5)}
+.sfpc-ai-modal .ic{width:52px; height:52px; margin:0 auto 12px; border-radius:50%; background:#A32D2D; color:#fff; font-size:30px; font-weight:800; display:flex; align-items:center; justify-content:center}
+.sfpc-ai-modal h2{margin:0 0 12px; font-size:19px; line-height:1.45; color:#1F1B3A}
+.sfpc-ai-modal .body p{margin:0 0 8px; font-size:14.5px; line-height:1.65; color:#4A4470}
+.sfpc-ai-modal .body p.big, .sfpc-ai-modal:not(.entry) .body p:first-child{font-size:16.5px; font-weight:700; color:#A32D2D}
+.sfpc-ai-modal .ok{margin-top:14px; font:inherit; font-size:16px; font-weight:700; padding:12px 34px; border-radius:10px; border:0; background:#534AB7; color:#fff; cursor:pointer}
+.sfpc-ai-modal .ok:hover, .sfpc-ai-modal .ok:focus{background:#3C3489; outline:3px solid #AFA9EC; outline-offset:2px}
+html.sfpc-ai-lock, html.sfpc-ai-lock body{overflow:hidden}
+@media (prefers-reduced-motion: reduce){ .sfpc-aiban .ic{animation:none} }
+
+.sfpc-ai-modal .in, .sfpc-aiban{word-break:keep-all; overflow-wrap:anywhere}

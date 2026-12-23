@@ -91,6 +91,18 @@ switch ($action) {
   /* ── 학생: 코드 제출 ──────────────────────────
      기록만 남기고 즉시 응답한다. 실제 채점은 judge-worker.php 가 한다.
      이 분리 덕분에 100명이 몰려도 PHP 프로세스가 묶이지 않는다. */
+  /* [SFPC] 막힌 붙여넣기 시도를 남긴다 (12/23) — 창이 뜨는 순간 한 줄. 제출하지 않아도 남는다 */
+  case 'paste_try': {
+    $me = require_login();
+    if (!function_exists('sfpc_site') || !sfpc_site()) jout(['ok' => true]);
+    $b = body(); $pid = (int)($b['problem_id'] ?? 0); $sid = (int)($b['set_id'] ?? 0);
+    if ($pid <= 0 || !one("SELECT 1 FROM problems WHERE id = ?", [$pid])) jerr('문제를 찾을 수 없습니다', 404);
+    $recent = (int)col("SELECT COUNT(*) FROM sfpc_paste_try WHERE user_id = ? AND created_at >= ?", [$me['id'], date('Y-m-d H:i:s', time() - 10)]);
+    if ($recent < 20)                                           /* 창을 닫아야 다음 시도가 되므로 보통은 다 남는다. 10초에 20줄까지만 (기록 불리기 방지) */
+      db()->prepare("INSERT INTO sfpc_paste_try(user_id, problem_id, set_id, kind, created_at) VALUES(?,?,?,?,?)")
+          ->execute([$me['id'], $pid, $sid, ($b['kind'] ?? '') === 'drop' ? 'drop' : 'paste', now()]);
+    jout(['ok' => true]);
+  }
   case 'submit': {
     $me = require_login();
     $b  = body();

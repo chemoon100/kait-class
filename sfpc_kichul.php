@@ -17,6 +17,7 @@ $u = me();
 page_head(['title' => '기출문제', 'user' => $u, 'nav' => 'sfpc_kichul']);
 sfpc_css();
 if (!sfpc_gate('sfpc_kichul_open', '기출문제', $u)) { page_foot(); exit; }
+sfpc_ai_notice('kichul', $u);   /* AI 사용 금지 안내 (12/23) */
 
 $sid    = sfpc_kichul_set(true);          /* 묶음이 없으면 만들고, 새로 올린 문제가 있으면 담는다 */
 $groups = sfpc_kichul_groups();

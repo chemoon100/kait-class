@@ -139,68 +139,77 @@ async function apiThenReload(action, data, confirmMsg){
   function countKey(e) {
     if (e.key && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) keystrokes++;
   }
-  /* 화면 안에서 복사한 글은 붙여넣을 수 있다 (12/20).
-     이 사이트의 코딩 창과 문제 화면(본문 · 예제)에서 복사 · 잘라내기 한 글의 지문(길이 + 해시)을 브라우저에 적어 두고,
+  /* 화면 안에서 복사한 글은 붙여넣을 수 있다 (12/20 · 12/23).
+     이 사이트 안에서 복사 · 잘라내기 · 고르기 한 글의 지문을 sfpc_clip.js 가 적어 둔다 (사이트의 모든 화면에서).
      붙여넣으려는 글이 그 가운데 하나와 같으면 막지 않는다. 다른 창 · 다른 사이트에서 복사한 글은 적힌 것이 없으므로 막힌다.
-     다른 입력 칸(실행 입력값 · 문의 글 등)에서 복사한 것은 적지 않는다 — 바깥 글을 거기 붙였다가 다시 복사하는 길을 막는다.
-     글 자체는 저장하지 않는다. 공백 · 줄바꿈 차이는 무시한다. */
-  var COPIED_KEY = 'sfpcCopied', COPIED_MAX = 40, COPIED_TTL = 12 * 3600 * 1000;
-  function printOf(s) {
-    s = String(s == null ? '' : s).replace(/\s+/g, '');
-    if (s === '') return '';
-    var h1 = 5381, h2 = 52711;
-    for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) | 0; h2 = ((h2 << 5) + h2 ^ c) | 0; }
-    return s.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
-  }
-  function copiedList() {
-    var a = []; try { a = JSON.parse(localStorage.getItem(COPIED_KEY) || '[]'); } catch (e) {}
-    var now = Date.now();
-    return (Array.isArray(a) ? a : []).filter(function (x) { return x && x.p && now - x.t < COPIED_TTL; });
-  }
-  function rememberCopy(text) {
-    var p = printOf(text); if (p === '') return;
-    var a = copiedList().filter(function (x) { return x.p !== p; });
-    a.push({ p: p, t: Date.now() });
-    try { localStorage.setItem(COPIED_KEY, JSON.stringify(a.slice(-COPIED_MAX))); } catch (e) {}
-  }
-  function wasCopiedHere(text) {
-    var p = printOf(text); if (p === '') return false;
-    return copiedList().some(function (x) { return x.p === p; });
+     코딩 창에서 복사 · 잘라내기 · 고르기 한 것은 여기서 적는다 (편집기는 고른 글을 따로 들고 있어서). */
+  var ClipLocal = (function () {                                  /* sfpc_clip.js 를 못 읽었을 때: 이 화면 안에서만 기억한다 */
+    var m = {}; function k(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
+    return { remember: function (s) { s = k(s); if (s !== '') m[s] = 1; }, known: function (s) { s = k(s); return s !== '' && m[s] === 1; } };
+  })();
+  var Clip = {                                                    /* 부를 때마다 찾는다 — 두 곳에 모두 적고, 어느 한 곳에라도 있으면 안의 글이다 */
+    remember: function (s) { ClipLocal.remember(s); if (window.SfpcClip) window.SfpcClip.remember(s); },
+    known: function (s) { return ClipLocal.known(s) || !!(window.SfpcClip && window.SfpcClip.known(s)); }
+  };
+  function edPicked(lineIfNone) {
+    if (ed) {
+      var sel = ed.getSelections ? ed.getSelections().join('\n') : ed.getSelection();
+      if (sel === '' && lineIfNone) { var cur = ed.getCursor(); sel = ed.getLine(cur.line) + '\n'; }   /* 고른 것 없이 복사하면 그 줄 */
+      return sel;
+    }
+    return ta.value.slice(ta.selectionStart, ta.selectionEnd);
   }
   function onCopy(e) {
-    var t = e.target, text = '';
-    var inEd = ed && ed.getWrapperElement().contains(t);
-    if (inEd) {
-      text = ed.getSelection();
-      if (text === '') { var cur = ed.getCursor(); text = ed.getLine(cur.line) + '\n'; }   /* 고른 것 없이 복사하면 그 줄 */
-    } else if (t === ta) {
-      text = ta.value.slice(ta.selectionStart, ta.selectionEnd);
-    } else {
-      var a = document.activeElement, tag = a && a.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || (a && a.isContentEditable)) return;      /* 다른 입력 칸은 적지 않는다 */
-      var sel = window.getSelection ? window.getSelection() : null;
-      text = sel ? String(sel) : '';
-    }
-    rememberCopy(text);
+    var t = e.target, inEd = ed ? ed.getWrapperElement().contains(t) : t === ta;
+    if (inEd) Clip.remember(edPicked(true));
   }
   document.addEventListener('copy', onCopy, true);
   document.addEventListener('cut', onCopy, true);
-  /* 예제의 복사 단추 */
-  document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('.copybtn') : null;
-    var blk = b ? b.closest('.sblock') : null, pre = blk ? blk.querySelector('pre') : null;
-    if (pre) rememberCopy(pre.textContent);
-  }, true);
-  function pasteGate(e) {
-    var cd = e && (e.clipboardData || window.clipboardData), text = '';
-    try { text = cd ? cd.getData('text') : ''; } catch (x) {}
-    if (e && e.type === 'paste' && wasCopiedHere(text)) return;                             /* 화면 안에서 복사한 글 */
-    blockPaste(e);
+  /* 붙여넣기를 막을 때 띄우는 창 (12/23) — "확인"을 눌러야 닫힌다. 바깥을 누르거나 Esc 로는 닫히지 않는다.
+     창이 떠 있는 동안의 시도는 창을 더 띄우지 않고 세기만 한다. 뜨는 순간 서버에도 한 줄 남긴다 (제출하지 않아도 남게). */
+  var pasteModal = box.dataset.pastemodal === '1', modalEl = null, lastLog = 0;
+  function logTry(kind) {
+    if (!pasteModal || modalEl) return;                           /* 창이 이미 떠 있으면 같은 시도로 본다 */
+    try { fetch(apiUrl + '?action=paste_try', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ problem_id: pid, set_id: setId, kind: kind }) }).catch(function () {}); } catch (x) {}
   }
-  function blockPaste(e) {
+  function pasteAlert() {
+    if (modalEl) return;
+    modalEl = document.createElement('div'); modalEl.className = 'sfpc-ai-modal'; modalEl.setAttribute('role', 'alertdialog'); modalEl.setAttribute('aria-modal', 'true'); modalEl.setAttribute('aria-labelledby', 'aiPasteT');
+    var lines = (box.dataset.pastetext || pasteWhy).split('\n');
+    modalEl.innerHTML = '<div class="in"><div class="ic" aria-hidden="true">!</div><h2 id="aiPasteT"></h2><div class="body"></div><button type="button" class="ok">확인</button></div>';
+    modalEl.querySelector('h2').textContent = lines[0];
+    lines.slice(1).forEach(function (l) { var p = document.createElement('p'); p.textContent = l; modalEl.querySelector('.body').appendChild(p); });
+    document.body.appendChild(modalEl);
+    var okBtn = modalEl.querySelector('.ok');
+    function close() { document.removeEventListener('keydown', trap, true); modalEl.remove(); modalEl = null; focusCode(); }
+    function trap(e) {                                             /* 창이 떠 있는 동안에는 확인 단추만 쓸 수 있다 */
+      if (e.target === okBtn && (e.key === 'Enter' || e.key === ' ')) return;
+      e.preventDefault(); e.stopPropagation(); okBtn.focus();
+    }
+    document.addEventListener('keydown', trap, true);
+    okBtn.addEventListener('click', close);
+    setTimeout(function () { if (modalEl) okBtn.focus(); }, 0);
+  }
+  function pasteGate(e) {
+    var cd = e && (e.clipboardData || window.clipboardData), text = '', files = 0;
+    try { text = cd ? cd.getData('text') : ''; files = cd && cd.files ? cd.files.length : 0; } catch (x) {}
+    if (Clip.known(text)) return;                                  /* 이 사이트 안에서 복사한 글 */
+    if (text.replace(/\s+/g, '') === '' && !files) { if (e && e.preventDefault) e.preventDefault(); if (e) e.codemirrorIgnore = true; return; }   /* 빈 클립보드 — 붙일 것이 없다 */
+    blockPaste(e, 'paste');
+  }
+  /* 끌어다 놓기 — 코딩 창 안에서 끌어 옮기는 것, 이 사이트의 글을 끌어 오는 것은 둔다 */
+  function dropGate(e) {
+    var dt = e && e.dataTransfer, text = '', files = 0;
+    try { text = dt ? dt.getData('text') : ''; files = dt && dt.files ? dt.files.length : 0; } catch (x) {}
+    if (!files && text !== '' && (Clip.known(text) || (ed && text === ed.getSelection()))) return;
+    blockPaste(e, 'drop');
+  }
+  function blockPaste(e, kind) {
     if (e && e.preventDefault) e.preventDefault();
     if (e) e.codemirrorIgnore = true;
     pasteBlocked++;
+    logTry(kind || 'paste');
+    if (pasteModal) { pasteAlert(); return; }
     if (pasteMsg) {
       pasteMsg.textContent = pasteWhy;
       clearTimeout(pasteMsg._t);
@@ -234,8 +243,12 @@ async function apiThenReload(action, data, confirmMsg){
     }
     if (noPaste) {
       ed.on('paste', function (cm, e) { pasteGate(e); });
-      ed.on('drop',  function (cm, e) { blockPaste(e); });
+      ed.on('drop',  function (cm, e) { dropGate(e); });
     }
+    /* 코딩 창에서 고른 글 · 끌기 시작한 글도 적어 둔다 (끌어 옮기기, 가운데 단추 붙여넣기) */
+    var selT = 0;
+    ed.on('cursorActivity', function () { if (!ed.somethingSelected()) return; clearTimeout(selT); selT = setTimeout(function () { Clip.remember(edPicked(false)); }, 200); });
+    ed.on('dragstart', function () { Clip.remember(edPicked(false)); });
   }
 
   /* textarea 에 거는 이벤트. 편집기가 있든 없든 건다.
@@ -255,7 +268,7 @@ async function apiThenReload(action, data, confirmMsg){
     ta.addEventListener('keydown', countKey);
     if (noPaste) {
       ta.addEventListener('paste', pasteGate);
-      ta.addEventListener('drop',  blockPaste);
+      ta.addEventListener('drop',  dropGate);
     }
     /* 편집기가 없을 때를 위한 Ctrl+Enter */
     ta.addEventListener('keydown', function (e) {
@@ -445,7 +458,7 @@ async function apiThenReload(action, data, confirmMsg){
     keystrokes = 0; pasteBlocked = 0; startedAt = Date.now();
     out.hidden = true; out.innerHTML = '';
     if (after) after.innerHTML = '';
-    btn.disabled = false;
+    if (typeof freeBtn === 'function') freeBtn(); else btn.disabled = false;
     focusCode();
   }
 
@@ -536,17 +549,41 @@ async function apiThenReload(action, data, confirmMsg){
     }
   }
 
+  /* ── 다시 제출까지의 시간 (12/23) ──
+     같은 문제는 COOL 초에 한 번 낼 수 있다 (서버가 막는다). 왜 못 누르는지 보이도록, 제출 단추가 그 시간 동안 차오르는 게이지가 된다.
+     채점이 끝나도 시간이 남았으면 단추는 잠겨 있고, 시간이 다 되어도 채점 중이면 잠겨 있다. */
+  var COOL = parseInt(box.dataset.cool || '0', 10) || 0, coolUntil = 0, coolT = 0, btnText = btn.textContent, wantFree = !btn.disabled;
+  function paintBtn() {
+    var left = coolUntil - Date.now();
+    if (left > 0) {
+      btn.disabled = true; btn.classList.add('cooling');
+      btn.style.setProperty('--cool', Math.max(0, Math.min(100, 100 - left / (COOL * 10))).toFixed(1) + '%');
+      btn.textContent = '다시 제출까지 ' + Math.ceil(left / 1000) + '초';
+      return;
+    }
+    clearInterval(coolT); coolT = 0; coolUntil = 0;
+    btn.classList.remove('cooling'); btn.style.removeProperty('--cool'); btn.textContent = btnText;
+    btn.disabled = !wantFree;
+  }
+  function startCool(sec) {
+    if (!COOL || sec <= 0) return;
+    coolUntil = Date.now() + sec * 1000; clearInterval(coolT); coolT = setInterval(paintBtn, 100); paintBtn();
+  }
+  function freeBtn() { wantFree = true; paintBtn(); }             /* 단추를 푼다 — 시간이 남았으면 그때까지는 잠긴 채 */
+  function lockBtn() { wantFree = false; btn.disabled = true; }
+  if (parseFloat(box.dataset.coolleft || '0') > 0) startCool(parseFloat(box.dataset.coolleft));   /* 방금 내고 새로 고친 경우 */
+
   /* ── 결과가 나올 때까지 물어본다 ── */
   function poll(id, tries) {
     fetch(apiUrl + '?action=poll&id=' + id)
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j.ok) { judging = false; show('<div class="note err">' + esc(j.error) + '</div>'); btn.disabled = false; return; }
+        if (!j.ok) { judging = false; show('<div class="note err">' + esc(j.error) + '</div>'); freeBtn(); return; }
         if (!j.done) {
           if (tries > 180) {
             judging = false;
             show('<div class="note err">채점이 너무 오래 걸립니다. 선생님께 알려주세요.</div>');
-            btn.disabled = false; return;
+            freeBtn(); return;
           }
           setTimeout(function () { poll(id, tries + 1); }, 1000);
           return;
@@ -554,7 +591,7 @@ async function apiThenReload(action, data, confirmMsg){
         judging = false;
         renderResult(j);
         if (assess && j.verdict === 'AC' && j.assess) afterAC(j.assess);
-        else btn.disabled = false;
+        else freeBtn();
         /* [SFPC] 월드의 마지막 문제를 맞히면 보스로 가는 단추를 제출 단추 옆에 띄운다 */
         if (!assess && j.verdict === 'AC' && box.dataset.boss && after) {
           after.innerHTML = '<a class="btn bossgo" id="bossGo" href="' + box.dataset.boss + '">보스에게 도전 →</a>';
@@ -570,7 +607,7 @@ async function apiThenReload(action, data, confirmMsg){
   /* ── 제출 ── */
   btn.addEventListener('click', function () {
     if (getCode().trim() === '') { show('<div class="note err">코드를 입력하세요.</div>'); return; }
-    btn.disabled = true;
+    lockBtn();
     judging = true;
     if (after) after.innerHTML = '';
     show('<div class="rbox wait"><div class="rhead"><span class="v v-wait">◌ 채점 중</span>'
@@ -586,13 +623,18 @@ async function apiThenReload(action, data, confirmMsg){
     })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j.ok) { judging = false; show('<div class="note err">' + esc(j.error) + '</div>'); btn.disabled = false; return; }
+        if (!j.ok) {
+          judging = false; show('<div class="note err">' + esc(j.error) + '</div>');
+          var m = /(\d+)초 뒤에 다시 제출/.exec(j.error || ''); if (m) startCool(parseInt(m[1], 10));   /* 너무 빨리 다시 냈다 — 남은 시간을 단추에 */
+          freeBtn(); return;
+        }
+        startCool(COOL);
         poll(j.id, 0);
       })
       .catch(function () {
         judging = false;
         show('<div class="note err">제출하지 못했습니다. 잠시 뒤 다시 시도하세요.</div>');
-        btn.disabled = false;
+        freeBtn();
       });
   });
 

@@ -99,8 +99,16 @@ if ($u) {
                       [$u['id'], $pid]);
 }
 
+/* 같은 문제를 방금 냈으면, 다시 낼 수 있을 때까지 남은 초 (제출 단추의 게이지가 이어서 센다) */
+$coolLeft = 0;
+if ($u) { $lastSub = col("SELECT created_at FROM submissions WHERE user_id = ? AND problem_id = ? ORDER BY id DESC LIMIT 1", [$u['id'], $pid]);
+  if ($lastSub) $coolLeft = max(0, SUBMIT_COOLDOWN - (time() - strtotime((string)$lastSub))); }
+/* [SFPC] AI 사용 금지 안내 — 기출문제 · 공부하기 · 준비하기 · 도전하기 (12/23) */
+$aiStage = ($set && function_exists('sfpc_site') && sfpc_site()) ? sfpc_ai_stage((int)$set['id']) : '';
+
 page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' => $u,
             'nav' => $set ? ($isAssess ? 'assessments' : 'lessons') : 'problems']);
+if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int)$set['id'])); }
 ?>
 <div class="wrap">
 
@@ -224,6 +232,8 @@ page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' =
              data-set="<?= $setId !== null ? $setId : '' ?>"
              data-assess="<?= $isAssess ? '1' : '0' ?>"
              data-nopaste="<?= $noPaste ? '1' : '0' ?>"
+             data-cool="<?= (int)SUBMIT_COOLDOWN ?>" data-coolleft="<?= (int)$coolLeft ?>"<?php if ($aiStage !== ''): ?>
+             data-pastemodal="1" data-pastetext="<?= h(sfpc_ai_paste_text($aiStage)) ?>"<?php endif; ?>
              data-boss="<?= h($sfBoss) ?>" data-tall="<?= $sfTall ? '1' : '0' ?>" data-keep="<?= $sfKeep ? '1' : '0' ?>" data-uid="<?= (int)$u['id'] ?>"
              data-pastemsg="<?= h($isAssess
                  ? '이 평가에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.'

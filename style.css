@@ -961,3 +961,7 @@ input[type=tel],input[type=email]{
 .btn.bossgo:hover{background:#B81D31; border-color:#B81D31; color:#fff}
 @keyframes bossgo{0%{box-shadow:0 0 0 0 rgba(215,38,61,.55)}70%{box-shadow:0 0 0 12px rgba(215,38,61,0)}100%{box-shadow:0 0 0 0 rgba(215,38,61,0)}}
 @media (prefers-reduced-motion: reduce){.btn.bossgo{animation:none}}
+
+/* 다시 제출까지의 시간 — 제출 단추가 그 시간 동안 차오른다 (12/23) */
+.btn.primary.cooling, .btn.primary.cooling:disabled{opacity:1; cursor:wait; color:#fff; border-color:transparent; min-width:11.5em;
+  background:linear-gradient(90deg, #1D9E75 0, #1D9E75 var(--cool, 0%), #5F5E7A var(--cool, 0%), #5F5E7A 100%)}
