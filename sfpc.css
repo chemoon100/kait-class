@@ -949,7 +949,18 @@ html.sfpc-ai-lock, html.sfpc-ai-lock body{overflow:hidden}
 
 /* ── 공부하기 문제 화면: 문법 설명 · 다음 문제 · 미니맵 (12/23) ── */
 .sfpc-guide-btns{margin-left:auto; display:inline-flex; gap:6px; flex-wrap:wrap}
+/* 눈에 띄게: 테두리를 따라 전류가 흐른다. 내용이 빈 단추(관리자에게만 보임)는 예외 (12/23) */
+@property --sfga{syntax:'<angle>'; initial-value:0deg; inherits:false}
+@keyframes sfGuideFlow{to{--sfga:360deg}}
+@keyframes sfGuideGlow{0%,100%{box-shadow:0 0 0 0 rgba(99,102,241,.0), 0 0 6px rgba(56,189,248,.35)} 50%{box-shadow:0 0 0 3px rgba(99,102,241,.16), 0 0 14px rgba(56,189,248,.6)}}
 .sfpc-guide-btn{font-weight:700}
+.sfpc-guide-btn:not(.empty){--sfgbg:#F3F1FF; position:relative; padding:7px 14px; font-size:14px; font-weight:800; color:#3B2FB0;
+  border:2px solid transparent; border-radius:10px;
+  background:linear-gradient(var(--sfgbg),var(--sfgbg)) padding-box,
+    conic-gradient(from var(--sfga), #6D5DF6 0deg, #6D5DF6 170deg, #38BDF8 230deg, #FFFFFF 265deg, #FDE047 290deg, #38BDF8 325deg, #6D5DF6 360deg) border-box;
+  animation:sfGuideFlow 2.2s linear infinite, sfGuideGlow 2.2s ease-in-out infinite}
+.sfpc-guide-btn:not(.empty):hover{--sfgbg:#E7E3FF; transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){.sfpc-guide-btn:not(.empty){animation:none; box-shadow:0 0 8px rgba(56,189,248,.5)}}
 .sfpc-guide-btn.empty{border-style:dashed; color:#7C89A3; font-weight:500}
 html.sfpc-guide-open{overflow:hidden}
 .sfpc-guide-modal{position:fixed; inset:0; z-index:190; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,4,18,.72)}

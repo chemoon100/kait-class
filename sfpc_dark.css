@@ -793,6 +793,8 @@ html.sfpc-dark .sfpc-share-t{background:#150F2B; border-color:#3C3489; color:#E8
 
 /* 공부하기 문제 화면: 문법 설명 · 다음 문제 (12/23) — sfpc-dark-gen.py 가 만든 줄 가운데 이 부분만 덧붙였다 */
 html.sfpc-dark .sfpc-guide-btn.empty{color:#7C89A3}
+html.sfpc-dark .btn.sfpc-guide-btn:not(.empty){--sfgbg:#231A4D; color:#E4DEFF; border:2px solid transparent; background:linear-gradient(var(--sfgbg),var(--sfgbg)) padding-box, conic-gradient(from var(--sfga), #7C6CFF 0deg, #7C6CFF 170deg, #38BDF8 230deg, #FFFFFF 265deg, #FDE047 290deg, #38BDF8 325deg, #7C6CFF 360deg) border-box}
+html.sfpc-dark .btn.sfpc-guide-btn:not(.empty):hover{--sfgbg:#2E2366; color:#fff; border-color:transparent; background:linear-gradient(var(--sfgbg),var(--sfgbg)) padding-box, conic-gradient(from var(--sfga), #7C6CFF 0deg, #7C6CFF 170deg, #38BDF8 230deg, #FFFFFF 265deg, #FDE047 290deg, #38BDF8 325deg, #7C6CFF 360deg) border-box}
 html.sfpc-dark .sfpc-guide-modal{background:rgba(8,4,18,0.72)}
 html.sfpc-dark .sfpc-guide-modal .in{background:#201533; color:#D0CDE8; border-top:6px solid #534AB7}
 html.sfpc-dark .sfpc-guide-modal .hd{border-bottom:1px solid #3A2956}
