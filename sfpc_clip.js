@@ -37,14 +37,22 @@
     return list().some(function (x) { return x.p === p; });
   }
   /* 지금 고른 글 — 입력 칸 안이면 '' (읽기만 하는 칸은 그 안의 고른 글) */
+  /* 글자판의 초점이 입력 칸 · 코딩 창에 남아 있어도, 화면의 글(문제 · 예제)을 고른 것이면 그 글 — 입력 칸 안의 값은 들어가지 않는다 */
+  function pagePick() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return '';
+    var r = sel.getRangeAt(0), n = r.commonAncestorContainer; n = n && n.nodeType === 1 ? n : (n ? n.parentNode : null);
+    if (!n || !n.closest || n.closest('.CodeMirror, input, textarea, [contenteditable=""], [contenteditable="true"]')) return '';
+    return r.toString();
+  }
   function picked() {
     var a = document.activeElement, tag = a && a.tagName;
-    if (a && a.closest && a.closest('.CodeMirror')) return '';                      /* 코딩 창은 judge.js 가 적는다 */
+    if (a && a.closest && a.closest('.CodeMirror')) return pagePick();              /* 코딩 창의 글은 judge.js 가 적는다 */
     if (tag === 'INPUT' || tag === 'TEXTAREA') {
-      if (!a.readOnly) return '';
+      if (!a.readOnly) return pagePick();
       try { return String(a.value).slice(a.selectionStart, a.selectionEnd); } catch (e) { return ''; }
     }
-    if (a && a.isContentEditable) return '';
+    if (a && a.isContentEditable) return pagePick();
     var sel = window.getSelection ? window.getSelection() : null;
     return sel ? String(sel) : '';
   }
