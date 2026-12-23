@@ -423,11 +423,11 @@
       this.items.forEach(function (it) {
         if (it.done) return;
         var y = (t - it.at) / self.FALL; it.y = y;
-        if (y >= 0.86 && y <= 1.0 && Math.abs(it.x - self.x) <= self.REACH) {                /* 받았다 */
+        if (y >= 0.86 && y <= 1.10 && Math.abs(it.x - self.x) <= self.REACH) {               /* 받았다 — 머리 위부터 발끝까지. 다 떨어져 가는 것에 옆에서 닿아도 맞는다 */
           it.done = true;
           if (it.v === 0) { self.bombs++; self.lives--; self.flash = 1; sfx('bomb'); burst(it.x, 380, 20, '#E24B4A', 360); }
           else { self.got[it.v]++; self.sum += it.v; hit = .7; sfx('coin', it.v); self.pops.push({ x: it.x, v: it.v, l: 1 }); burst(it.x, 380, 6, COL[it.v], 220); label(); }
-        } else if (y > 1.06) it.done = true;                                                 /* 바닥에 떨어졌다 */
+        } else if (y > 1.10) it.done = true;                                                 /* 바닥에 떨어졌다 */
       });
       if (this.lives <= 0 || this.left <= 0) { this.L = this.R = 0; finish(this.result(), '받은 값의 합은 ' + this.sum + '입니다. ' + (this.lives <= 0 ? '폭탄을 ' + this.max + '번 받아 끝났습니다. ' : '') + '전체 ' + this.all + ' 가운데 ' + this.needSum + ' 이상이면 100점입니다.', false, this.lives <= 0); }
     },

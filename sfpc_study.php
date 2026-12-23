@@ -144,7 +144,7 @@ foreach ($probs as $i => $p) {
   var NODES = <?= json_encode($nodes, JSON_UNESCAPED_UNICODE) ?>, EVERY = <?= (int)$every ?>, ME = <?= json_encode($char) ?>, KEY = 'sfpc_study_pos_<?= (int)$set['id'] ?>_<?= (int)$u['id'] ?>';
   var cv = document.getElementById('wm'), g = cv.getContext('2d');
   /* 월드(띠)마다 칸 수가 다를 수 있다 — 보스 자리를 직접 정하면 파트 길이대로 나뉜다 (12/21) */
-  var W = 1100, BAND = 200, TOP = 86, inW = [], bands = 0;
+  var W = 1100, LABEL = 40, BAND = 200 + LABEL, TOP = 86, inW = [], bands = 0;   /* LABEL: 띠 위쪽의 이름 줄 — 캐릭터 · '보스 등장!' 글씨에 가리지 않게 (12/23) */
   NODES.forEach(function (n) { n.band = n.w; n.col = inW[n.w] = (inW[n.w] || 0); inW[n.w]++; bands = Math.max(bands, n.w + 1); });
   var H = TOP + bands * BAND + 30;
   cv.width = W; cv.height = H;
@@ -159,7 +159,9 @@ foreach ($probs as $i => $p) {
     if (ex > XMAX) { sx -= ex - XMAX; ex = XMAX; } if (ex < XMIN) { sx += XMIN - ex; ex = XMIN; }
     startX[bb] = sx; endX = ex;
   }
-  NODES.forEach(function (n) { n.x = startX[n.band] + (n.band % 2 === 0 ? 1 : -1) * n.col * gap; n.y = TOP + n.band * BAND + 96; });
+  NODES.forEach(function (n) { n.x = startX[n.band] + (n.band % 2 === 0 ? 1 : -1) * n.col * gap; n.y = TOP + n.band * BAND + LABEL + 96; });
+  /* 띠를 건너는 길 — 위아래 칸이 한 줄에 있지 않으면 띠 사이에서 꺾는다 (곧게 내리면 다른 칸을 지나가 버린다) */
+  function bend(a, c) { if (a.band === c.band || Math.abs(a.x - c.x) < 1) return []; var lo = a.band < c.band ? a : c, hi = lo === a ? c : a, my = TOP + hi.band * BAND - 7, pts = [{ x: lo.x, y: my }, { x: hi.x, y: my }]; return lo === a ? pts : pts.reverse(); }
 
   /* 관문 — 아직 지나지 않은 첫 보스까지만 갈 수 있다 */
   var MAX = NODES.length - 1, CALL = -1, PREVIEW = <?= $team ? 'false' : 'true' ?>;
@@ -171,7 +173,7 @@ foreach ($probs as $i => $p) {
 
   function dirOf(a, b) { var dx = b.x - a.x, dy = b.y - a.y; return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp'); }
   function neighbors(i) { var o = {}; if (i + 1 <= MAX) o[dirOf(NODES[i], NODES[i + 1])] = i + 1; if (i > 0) { var k = dirOf(NODES[i], NODES[i - 1]); if (!(k in o)) o[k] = i - 1; } return o; }
-  function goTo(i) { if (i > MAX) { i = MAX; blocked = 90; } queue = []; if (i === cur) return; var s = cur, st = i > s ? 1 : -1; for (var k = s + st; st > 0 ? k <= i : k >= i; k += st) queue.push(k); }
+  function goTo(i) { if (i > MAX) { i = MAX; blocked = 90; } queue = []; if (i === cur) return; var s = cur, st = i > s ? 1 : -1; for (var k = s + st; st > 0 ? k <= i : k >= i; k += st) { bend(NODES[k - st], NODES[k]).forEach(function (p) { queue.push(p); }); queue.push(k); } }
   function setCur(i) { cur = i; try { sessionStorage.setItem(KEY, String(i)); } catch (e) {} info(); follow(); }
 
   var tEl = document.getElementById('wmTitle'), sEl = document.getElementById('wmSub'), goEl = document.getElementById('wmGo');
@@ -213,9 +215,9 @@ foreach ($probs as $i => $p) {
   function frame() {
     tk++;
     if (queue.length) {
-      var t = NODES[queue[0]], dx = t.x - pos.x, dy = t.y - pos.y, d = Math.sqrt(dx * dx + dy * dy), sp = still ? 9999 : Math.max(9, queue.length * 5);
+      var t = typeof queue[0] === 'number' ? NODES[queue[0]] : queue[0], dx = t.x - pos.x, dy = t.y - pos.y, d = Math.sqrt(dx * dx + dy * dy), sp = still ? 9999 : Math.max(9, queue.length * 5);
       if (Math.abs(dx) > 1) dir = dx > 0 ? 1 : -1;
-      if (d <= sp) { pos.x = t.x; pos.y = t.y; setCur(queue.shift()); } else { pos.x += dx / d * sp; pos.y += dy / d * sp; }
+      if (d <= sp) { pos.x = t.x; pos.y = t.y; var nx = queue.shift(); if (typeof nx === 'number') setCur(nx); } else { pos.x += dx / d * sp; pos.y += dy / d * sp; }
       moving = true;
       if (!still && tk % 3 === 0) { var p = SfpcChar.puff(ME, pos.x - 32, pos.y - 78, 4, dir); if (p) puffs.push(p); }
     } else moving = false;
@@ -224,15 +226,18 @@ foreach ($probs as $i => $p) {
     for (var b = 0; b < bands; b++) {                                   /* 월드 띠 */
       g.fillStyle = b % 2 ? 'rgba(127,119,221,.06)' : 'rgba(93,202,165,.05)'; g.fillRect(0, TOP + b * BAND, W, BAND - 14);
       var boss = null; NODES.forEach(function (n) { if (n.band === b && n.t === 'b') boss = n; });
-      g.textAlign = 'left'; g.font = '700 16px Galmuri11, monospace'; g.fillStyle = '#7F77DD'; g.fillText('WORLD ' + (b + 1), 26, TOP + b * BAND + 30);
-      g.font = '700 12px Galmuri11, monospace'; g.fillStyle = '#6E66A8';
-      g.fillText(boss ? (boss.open ? boss.name : '보스: ???') : '', 26, TOP + b * BAND + 50);
+      /* 이름 줄 — 위 띠에서 내려오는 길이 지나가는 쪽을 피해 반대쪽에 쓴다 */
+      var first = null; NODES.forEach(function (n) { if (!first && n.band === b) first = n; });
+      var wl = 'WORLD ' + (b + 1), nm = boss ? '· ' + (boss.open ? boss.name : '보스: ???') : '', ly = TOP + b * BAND + 25, right = b > 0 && first && first.x < W / 2;
+      g.font = '700 13px Galmuri11, monospace'; var nmw = g.measureText(nm).width; g.font = '700 16px Galmuri11, monospace'; var wlw = g.measureText(wl).width, lx = right ? W - 26 - wlw - 10 - nmw : 26;
+      g.textAlign = 'left'; g.fillStyle = '#7F77DD'; g.fillText(wl, lx, ly);
+      g.font = '700 13px Galmuri11, monospace'; g.fillStyle = '#6E66A8'; g.fillText(nm, lx + wlw + 10, ly);
     }
     g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round';         /* 길 */
     for (var i = 0; i < NODES.length - 1; i++) {
       var a = NODES[i], c = NODES[i + 1], lit = (a.t === 'p' ? a.ok : a.open) && (c.t === 'p' ? c.ok : c.open);
       g.strokeStyle = lit ? '#1D9E75' : '#2A2150'; g.setLineDash(lit ? [] : [2, 16]);
-      g.beginPath(); g.moveTo(a.x, a.y); if (a.band !== c.band) { g.lineTo(a.x, c.y); } g.lineTo(c.x, c.y); g.stroke();
+      g.beginPath(); g.moveTo(a.x, a.y); bend(a, c).forEach(function (p) { g.lineTo(p.x, p.y); }); g.lineTo(c.x, c.y); g.stroke();
     }
     g.setLineDash([]);
     NODES.forEach(tile);
@@ -261,7 +266,7 @@ foreach ($probs as $i => $p) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!queue.length && goEl.getAttribute('href')) location.href = goEl.href; return; }
     if (e.key.indexOf('Arrow') !== 0) return;
     e.preventDefault(); if (queue.length) return;
-    var nb = neighbors(cur); if (e.key in nb) queue.push(nb[e.key]);
+    var nb = neighbors(cur); if (e.key in nb) goTo(nb[e.key]);
   });
   cv.addEventListener('click', function (e) {
     var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height, best = -1, bd = 60 * 60;
