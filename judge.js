@@ -596,6 +596,11 @@ async function apiThenReload(action, data, confirmMsg){
         if (!assess && j.verdict === 'AC' && box.dataset.boss && after) {
           after.innerHTML = '<a class="btn bossgo" id="bossGo" href="' + box.dataset.boss + '">보스에게 도전 →</a>';
         }
+        /* [SFPC] 공부하기: 맞히면 '다음 문제' 단추를 보이고, 미니맵의 지금 칸을 맞힌 칸으로 바꾼다 (12/23) */
+        if (!assess && j.verdict === 'AC') {
+          var nw = document.getElementById('nextWrap'); if (nw) nw.hidden = false;
+          var mc = document.querySelector('#sfMini .c.cur'); if (mc) mc.classList.add('ok');
+        }
         /* 채점이 끝나면 목록을 새로 읽어 최근 제출에 반영한다 */
         if (window.refreshMySubs) window.refreshMySubs();
       })

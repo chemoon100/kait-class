@@ -26,7 +26,7 @@ if (PHP_SAPI !== 'cli' && !defined('SFPC_REQ_LOGGED')) {
 }
 
 /* 표 구조를 바꿀 때마다 1씩 올린다 */
-const SFPC_SCHEMA = 26;
+const SFPC_SCHEMA = 27;
 
 /* 올해 대회. 내년에는 이 값과 설정만 바꾸면 접수를 새로 받을 수 있다. */
 const SFPC_CONTEST = '2026';
@@ -242,6 +242,10 @@ if ((int)sfpc_setting('sfpc_schema') !== SFPC_SCHEMA) {
   if (!in_array('account_pw_at', array_column(db()->query("PRAGMA table_info(sfpc_teams)")->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
     db()->exec("ALTER TABLE sfpc_teams ADD COLUMN account_pw_at TEXT NOT NULL DEFAULT ''");
   }
+  /* 27 — 문법 설명 (12/23). 공부하기의 파트(월드)마다 Python · C/C++ 설명을 하나씩 둔다. 문제 화면의 단추로 연다. */
+  db()->exec("CREATE TABLE IF NOT EXISTS sfpc_guides (
+      contest TEXT NOT NULL, part INTEGER NOT NULL, lang TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT '', updated_by INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(contest, part, lang))");
   /* 26 — 붙여넣기 시도 (12/23). 막힌 붙여넣기 창이 뜨는 순간 한 줄씩 남긴다 (제출하지 않아도 남는다). */
   db()->exec("CREATE TABLE IF NOT EXISTS sfpc_paste_try (
       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, problem_id INTEGER NOT NULL, set_id INTEGER NOT NULL DEFAULT 0,
@@ -1117,7 +1121,7 @@ function sfpc_stage_bar(?array $u, string $nav, string $root = ''): bool {
   if (!in_array($page, ['sfpc_study.php', 'sfpc_boss.php', 'sfpc_rank.php', 'sfpc_grad.php', 'problem.php'], true)) return false;
   if (is_admin($u) && function_exists('teacher_view') && teacher_view($u) && $page === 'problem.php') return false;
   $set = sfpc_study_set(false); $probs = sfpc_study_problems();
-  $team = sfpc_my_team($u);
+  $team = sfpc_study_team($u);   /* 관리자 권한 계정은 팀 계정이어도 운영진으로 (12/23) */
   $need = array_diff(array_map('intval', array_column($probs, 'id')), sfpc_study_skip());
   $got  = count(array_intersect($need, sfpc_study_solved((int)$u['id'])));
   sfpc_css($root);
@@ -2217,6 +2221,65 @@ function sfpc_study_check(array $t): bool {
   sfpc_study_grant($t, null);
   if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['sfpc_grad'] = (int)$t['id'];   /* 다음 화면에서 축하 화면을 한 번 띄운다 */
   return true;
+}
+/* ── 공부하기: 운영진 · 문법 설명 · 미니맵 (12/23) ──
+   · 관리자 권한이 있는 계정은 팀 계정이어도 공부하기에서 "운영진 미리 보기"로 다닌다 — 모든 칸이 열려 있고, 보스는 몇 번이든 연습하며 기록은 남지 않는다.
+   · 문법 설명은 파트(월드)마다 언어별로 하나. 그 파트의 모든 문제 화면에서 단추로 연다. 관리자 권한 계정은 그 창에서 바로 고친다. */
+const SFPC_GUIDE_LANGS = ['py' => 'Python', 'c' => 'C/C++'];
+function sfpc_study_team(?array $u): ?array { return is_admin($u) ? null : sfpc_my_team($u); }
+/* 공부하기에서 이 문제(problems.id)의 순서 (0부터). 공부하기 문제가 아니면 -1 */
+function sfpc_study_index(int $problemId): int {
+  foreach (sfpc_study_problems() as $i => $p) if ((int)$p['id'] === $problemId) return $i;
+  return -1;
+}
+/* 파트(1부터)의 설명 — ['py' => 글, 'c' => 글]. 없으면 빈 글 */
+function sfpc_guides(int $part): array {
+  $out = array_fill_keys(array_keys(SFPC_GUIDE_LANGS), '');
+  foreach (all("SELECT lang, body FROM sfpc_guides WHERE contest = ? AND part = ?", [SFPC_CONTEST, $part]) as $r)
+    if (isset($out[$r['lang']])) $out[$r['lang']] = (string)$r['body'];
+  return $out;
+}
+function sfpc_guide_save(int $part, string $lang, string $body, int $userId): void {
+  db()->prepare("INSERT INTO sfpc_guides(contest, part, lang, body, updated_at, updated_by) VALUES(?,?,?,?,?,?)
+                 ON CONFLICT(contest, part, lang) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, updated_by = excluded.updated_by")
+      ->execute([SFPC_CONTEST, $part, $lang, $body, now(), $userId]);
+}
+/* 파트(1부터)에 든 문제의 순서 — [첫 번호, 끝 번호] (1부터) */
+function sfpc_part_range(int $part): array {
+  $ends = sfpc_boss_ends(); $n = count(sfpc_study_problems());
+  $from = $part <= 1 ? 1 : (($ends[$part - 2] ?? $n) + 1);
+  return [$from, min($n, $ends[$part - 1] ?? $n)];
+}
+/* 문제 화면의 미니맵 — 월드마다 한 줄. 지금 문제 · 맞힌 문제 · 잠긴 문제 · 보스를 보여 주고, 갈 수 있는 칸은 누르면 간다 */
+function sfpc_mini_map(?array $u, int $curIdx, string $root = ''): string {
+  $set = sfpc_study_set(false); $probs = sfpc_study_problems();
+  if (!$set || !$u || $curIdx < 0 || !isset($probs[$curIdx])) return '';
+  $team = sfpc_study_team($u); $free = !$team;
+  $solved = sfpc_study_solved((int)$u['id']); $passed = $team ? sfpc_boss_passed((int)$team['id']) : PHP_INT_MAX;
+  $rows = $team ? sfpc_mash_rows((int)$team['id']) : [];
+  $nSolved = count(array_intersect(array_map('intval', array_column($probs, 'id')), $solved));
+  $html = '<div class="sfpc-mini" id="sfMini" role="group" aria-label="공부하기 미니맵" hidden><div class="card">'
+        . '<div class="t"><b>지금 ' . ($curIdx + 1) . '번</b><span>WORLD ' . (sfpc_world_of($curIdx) + 1) . ' · ' . h($probs[$curIdx]['title']) . '</span></div>';
+  $w = -1;
+  foreach ($probs as $i => $p) {
+    $pw = sfpc_world_of($i);
+    if ($pw !== $w) { $html .= ($w >= 0 ? '</div>' : '') . '<div class="row' . ($pw === sfpc_world_of($curIdx) ? ' here' : '') . '"><span class="w">W' . ($pw + 1) . '</span>'; $w = $pw; }
+    $ok = in_array((int)$p['id'], $solved, true); $lock = !$free && $pw > $passed; $cur = $i === $curIdx;
+    $cls = 'c' . ($ok ? ' ok' : '') . ($cur ? ' cur' : '') . ($lock ? ' lock' : '');
+    $tip = ($i + 1) . '번 · ' . $p['title'] . ($cur ? ' (지금)' : ($ok ? ' (맞힘)' : ($lock ? ' (잠김)' : '')));
+    $html .= ($lock || $cur)
+      ? '<span class="' . $cls . '" title="' . h($tip) . '"' . ($cur ? ' aria-current="true"' : '') . '>' . ($i + 1) . '</span>'
+      : '<a class="' . $cls . '" title="' . h($tip) . '" href="' . h($root) . 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . (int)$set['id'] . '">' . ($i + 1) . '</a>';
+    if (($b = sfpc_boss_after($i)) > 0) {
+      $st = $team ? sfpc_boss_state($rows[$b] ?? null) : '';
+      $open = $free || ($nSolved >= sfpc_boss_need($b) && $passed >= $b - 1);
+      $html .= $open
+        ? '<a class="c b' . ($st !== '' ? ' ok' : '') . '" title="BOSS ' . $b . ($st !== '' ? ' (지남)' : '') . '" href="' . h($root) . 'sfpc_boss.php?b=' . $b . '">B</a>'
+        : '<span class="c b lock" title="BOSS ' . $b . ' (잠김)">B</span>';
+    }
+  }
+  return $html . ($w >= 0 ? '</div>' : '')
+       . '<div class="lg"><i class="c cur"></i>지금 <i class="c ok"></i>맞힘 <i class="c"></i>안 풂 <i class="c b"></i>보스</div></div></div>';
 }
 /* 수료 처리 — $actor 가 있으면 운영진이 손으로 한 것 */
 function sfpc_study_grant(array $t, ?array $actor): void {

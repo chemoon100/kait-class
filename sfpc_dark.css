@@ -790,3 +790,17 @@ html.sfpc-dark .sfpc-acc.need summary{color:#FFD36B}
 html.sfpc-dark .sfpc-acc .st.no{color:#FFD36B}
 html.sfpc-dark .sfpc-pwneed{border-color:#E0A100; background:#3A2D08; color:#FFE9A8}
 html.sfpc-dark .sfpc-share-t{background:#150F2B; border-color:#3C3489; color:#E8E6FA}
+
+/* 공부하기 문제 화면: 문법 설명 · 다음 문제 (12/23) — sfpc-dark-gen.py 가 만든 줄 가운데 이 부분만 덧붙였다 */
+html.sfpc-dark .sfpc-guide-btn.empty{color:#7C89A3}
+html.sfpc-dark .sfpc-guide-modal{background:rgba(8,4,18,0.72)}
+html.sfpc-dark .sfpc-guide-modal .in{background:#201533; color:#D0CDE8; border-top:6px solid #534AB7}
+html.sfpc-dark .sfpc-guide-modal .hd{border-bottom:1px solid #3A2956}
+html.sfpc-dark .sfpc-guide-modal .hd .sub{color:#A09BC6}
+html.sfpc-dark .sfpc-guide-modal .tab{border:1px solid #3E2C5E; background:#201533; color:#ADA7DE}
+html.sfpc-dark .sfpc-guide-modal .tab.on{background:#534AB7; border-color:#534AB7; color:#FFFFFF}
+html.sfpc-dark .sfpc-guide-modal .x{color:#A09BC6}
+html.sfpc-dark .sfpc-guide-modal .x:hover{background:#1B122B; color:#BFBBE7}
+html.sfpc-dark .sfpc-guide-modal .body .none{color:#7C89A3}
+html.sfpc-dark .btn.nextgo{background:#0F6E56; border-color:#0F6E56; color:#FFFFFF}
+html.sfpc-dark .btn.nextgo:hover{background:#085041; border-color:#085041; color:#FFFFFF}

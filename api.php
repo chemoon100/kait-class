@@ -103,6 +103,17 @@ switch ($action) {
           ->execute([$me['id'], $pid, $sid, ($b['kind'] ?? '') === 'drop' ? 'drop' : 'paste', now()]);
     jout(['ok' => true]);
   }
+  /* [SFPC] 문법 설명 저장 — 공부하기 문제 화면의 설명 창에서 관리자 권한 계정이 바로 고친다 (12/23) */
+  case 'sfpc_guide_save': {
+    $me = require_admin();
+    if (!function_exists('sfpc_site') || !sfpc_site()) jerr('쓸 수 없는 기능입니다', 404);
+    $b = body(); $part = (int)($b['part'] ?? 0); $lang = (string)($b['lang'] ?? ''); $text = $b['body'] ?? '';
+    if ($part < 1 || $part > 99 || !isset(SFPC_GUIDE_LANGS[$lang]) || !is_string($text)) jerr('잘못된 요청입니다');
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    if (mb_strlen($text) > 30000) jerr('설명이 너무 깁니다 (3만 자까지)');
+    sfpc_guide_save($part, $lang, trim($text) === '' ? '' : $text, (int)$me['id']);
+    jout(['ok' => true, 'html' => md($text), 'empty' => trim($text) === '']);
+  }
   case 'submit': {
     $me = require_login();
     $b  = body();

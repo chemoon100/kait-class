@@ -945,3 +945,58 @@ html.sfpc-ai-lock, html.sfpc-ai-lock body{overflow:hidden}
 .sfpc-tools kbd{font:inherit; font-size:12px; margin-left:6px; padding:1px 7px; border:1px solid #534AB7; border-radius:5px; color:#CECBF6}
 .sfpc-pad.rh button{min-width:74px; height:64px; font-size:22px}
 @media (max-width:700px){ .sfpc-arena-h .sfpc-snd{position:static; display:block; margin:0 auto 8px} }
+
+
+/* ── 공부하기 문제 화면: 문법 설명 · 다음 문제 · 미니맵 (12/23) ── */
+.sfpc-guide-btns{margin-left:auto; display:inline-flex; gap:6px; flex-wrap:wrap}
+.sfpc-guide-btn{font-weight:700}
+.sfpc-guide-btn.empty{border-style:dashed; color:#7C89A3; font-weight:500}
+html.sfpc-guide-open{overflow:hidden}
+.sfpc-guide-modal{position:fixed; inset:0; z-index:190; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,4,18,.72)}
+.sfpc-guide-modal[hidden]{display:none}
+.sfpc-guide-modal .in{width:min(860px, 100%); max-height:min(88vh, 900px); display:flex; flex-direction:column; background:#fff; color:#1F1B3A; border-radius:14px; border-top:6px solid #534AB7; box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.sfpc-guide-modal .hd{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 18px 12px; border-bottom:1px solid #E4E1F5}
+.sfpc-guide-modal .hd h2{margin:0; font-size:18px}
+.sfpc-guide-modal .hd .sub{font-size:12.5px; color:#6E66A8}
+.sfpc-guide-modal .hd .grow{flex:1}
+.sfpc-guide-modal .tabs{display:inline-flex; gap:4px; margin-left:6px}
+.sfpc-guide-modal .tab{border:1px solid #CECBF6; background:#fff; color:#3C3489; border-radius:999px; padding:4px 14px; font-size:13px; font-weight:700; cursor:pointer}
+.sfpc-guide-modal .tab.on{background:#534AB7; border-color:#534AB7; color:#fff}
+.sfpc-guide-modal .x{border:0; background:transparent; color:#6E66A8; font-size:26px; line-height:1; width:34px; height:34px; border-radius:8px; cursor:pointer}
+.sfpc-guide-modal .x:hover{background:#EEEDFE; color:#26215C}
+.sfpc-guide-modal .body{padding:16px 22px 22px; overflow:auto; font-size:15px; line-height:1.7}
+.sfpc-guide-modal .body[hidden], .sfpc-guide-modal .edit[hidden]{display:none}
+.sfpc-guide-modal .body .none{color:#7C89A3; margin:24px 0; text-align:center}
+.sfpc-guide-modal .edit{padding:14px 18px 16px; overflow:auto}
+.sfpc-guide-modal .edit textarea{width:100%; min-height:300px; font-size:13.5px; line-height:1.55}
+.sfpc-guide-modal .edit .btnrow{margin-top:10px; display:flex; align-items:center; gap:8px}
+.sfpc-guide-modal .edit p{margin:10px 0 0}
+@media (max-width:600px){ .sfpc-guide-modal{padding:8px} .sfpc-guide-modal .body{padding:12px 14px 18px} }
+
+.sfpc-nextbox{display:inline-flex; align-items:center; gap:8px}
+.sfpc-nextbox #afterBtns:empty{display:none}
+.sfpc-nextbox [hidden]{display:none}
+.btn.nextgo{background:#0F6E56; border-color:#0F6E56; color:#fff; font-weight:800}
+.btn.nextgo:hover{background:#085041; border-color:#085041; color:#fff}
+.sfpc-mini-btn{display:none}
+@media (hover:none){ .sfpc-mini-btn{display:inline-flex} }
+.sfpc-mini{position:fixed; z-index:150; left:8px; top:8px; max-width:calc(100vw - 16px)}
+.sfpc-mini[hidden]{display:none}
+.sfpc-mini .card{background:#1D1238; color:#E4E1F5; border:1px solid #534AB7; border-radius:12px; padding:12px 14px 10px; box-shadow:0 10px 34px rgba(0,0,0,.45); font-size:12px}
+.sfpc-mini .t{display:flex; align-items:baseline; gap:8px; margin-bottom:8px}
+.sfpc-mini .t b{color:#FAC775; font-size:13px; white-space:nowrap}
+.sfpc-mini .t span{color:#AFA9EC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px}
+.sfpc-mini .row{display:flex; align-items:center; gap:4px; padding:3px 4px; border-radius:8px}
+.sfpc-mini .row.here{background:rgba(127,119,221,.18)}
+.sfpc-mini .w{width:26px; color:#7F77DD; font-weight:700; font-size:11px}
+.sfpc-mini .c{display:inline-flex; align-items:center; justify-content:center; width:24px; height:22px; border-radius:5px; background:#26215C; color:#AFA9EC; font-size:11px; font-weight:700; text-decoration:none; font-style:normal}
+.sfpc-mini a.c:hover{outline:2px solid #FAC775}
+.sfpc-mini .c.ok{background:#1D9E75; color:#04342C}
+.sfpc-mini .c.cur{outline:2px solid #FAC775; background:#FAC775; color:#412402}
+.sfpc-mini .c.cur.ok{background:#5DCAA5; color:#04342C}
+.sfpc-mini .c.b{background:#712B13; color:#F5C4B3; border-radius:50%; width:22px}
+.sfpc-mini .c.b.ok{background:#BA7517; color:#412402}
+.sfpc-mini .c.lock{opacity:.38}
+.sfpc-mini .lg{display:flex; align-items:center; gap:5px; margin-top:8px; padding-top:7px; border-top:1px solid #3C3489; color:#AFA9EC; font-size:11px}
+.sfpc-mini .lg .c{width:12px; height:12px; outline-offset:0; margin-left:6px}
+.sfpc-mini .lg .c:first-child{margin-left:0}

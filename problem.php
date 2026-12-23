@@ -71,6 +71,15 @@ if ($sfTall && $set && (int)$set['id'] === (int)sfpc_setting('sfpc_study_set')) 
   }
 }
 
+/* [SFPC] 공부하기: 문법 설명 단추(파트마다 Python · C/C++) · 맞힌 뒤의 '다음 문제' 단추 · 미니맵 (12/23) */
+$sfIdx = -1; $sfPart = 0; $sfGuides = []; $sfNext = ''; $sfMini = ''; $sfAdmin = false; $sfRange = [0, 0];
+if ($sfTall && $u && $set && (int)$set['id'] === (int)sfpc_setting('sfpc_study_set') && ($sfIdx = sfpc_study_index((int)$p['id'])) >= 0) {
+  $sfProbs = sfpc_study_problems(); $sfAdmin = is_admin($u);
+  $sfPart = sfpc_world_of($sfIdx) + 1; $sfGuides = sfpc_guides($sfPart); $sfRange = sfpc_part_range($sfPart);
+  if ($sfBoss === '' && $sfIdx < count($sfProbs) - 1) $sfNext = 'problem.php?no=' . (int)$sfProbs[$sfIdx + 1]['prob_no'] . '&set=' . (int)$set['id'];
+  $sfMini = sfpc_mini_map($u, $sfIdx);
+}
+
 /* 편집기 문법 모드 — 운영 > 언어에서 정한 값을 그대로 넘긴다 */
 $langModes = [];
 foreach (langs() as $k => $L) $langModes[$k] = $L['editor'];
@@ -148,6 +157,13 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
     <?php foreach ($tags as $t): ?>
       <a class="tag" href="problems.php?tag=<?= rawurlencode($t) ?>"><?= h($t) ?></a>
     <?php endforeach; ?>
+    <?php if ($sfPart > 0 && ($sfAdmin || trim(implode('', $sfGuides)) !== '')): /* [SFPC] 문법 설명 — 설명이 있는 언어만 (관리자 권한 계정에게는 빈 것도: 눌러서 쓴다) */ ?>
+      <span class="sfpc-guide-btns">
+        <?php foreach (SFPC_GUIDE_LANGS as $gk => $gl): $gEmpty = trim($sfGuides[$gk]) === ''; if ($gEmpty && !$sfAdmin) continue; ?>
+          <button type="button" class="btn sm sfpc-guide-btn<?= $gEmpty ? ' empty' : '' ?>" data-lang="<?= h($gk) ?>"><span aria-hidden="true">📖</span> 문법 설명 · <?= h($gl) ?></button>
+        <?php endforeach; ?>
+      </span>
+    <?php endif; ?>
   </div>
 
   <div class="split<?= $sfTall ? ' sfpc-tall' : '' ?>" id="probSplit">
@@ -274,7 +290,10 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
                       placeholder="<?= h($ph) ?>"></textarea>
             <div class="btnrow edbar">
               <button class="btn primary" id="submitBtn" type="button">제출하기</button>
-              <span id="afterBtns"><?php if ($sfBoss !== '' && $solved): /* 이미 맞힌 문제를 다시 열었을 때도 */ ?><a class="btn bossgo" id="bossGo" href="<?= h($sfBoss) ?>">보스에게 도전 →</a><?php endif; ?></span>
+              <span class="sfpc-nextbox" id="nextBox"><span id="afterBtns"><?php if ($sfBoss !== '' && $solved): /* 이미 맞힌 문제를 다시 열었을 때도 */ ?><a class="btn bossgo" id="bossGo" href="<?= h($sfBoss) ?>">보스에게 도전 →</a><?php endif; ?></span><?php
+                if ($sfNext !== ''): /* [SFPC] 맞히면 지도로 나가지 않고 바로 다음 문제로 (관리자 권한 계정에게는 언제나). 올려 두면 미니맵이 뜬다 (12/23) */
+                ?><span id="nextWrap"<?= ($solved || $sfAdmin) ? '' : ' hidden' ?>><a class="btn nextgo" id="nextGo" href="<?= h($sfNext) ?>">다음 문제 →</a></span><?php endif;
+                if ($sfMini !== ''): ?><button type="button" class="btn sm sfpc-mini-btn" id="miniBtn" aria-controls="sfMini" aria-expanded="false" title="지금 어디인지 봅니다">지도</button><?php endif; ?></span>
               <button class="btn" id="runToggle" type="button" aria-expanded="false" aria-controls="runBox">실행하기</button>
               <span class="small muted runhint" id="runHint" hidden>채점이 아니며, 맞았는지 알려주지 않습니다.</span>
               <span class="small warnmsg" id="pasteMsg"></span>
@@ -378,6 +397,111 @@ window.refreshMySubs = function () {
   }).catch(function () {});
 };
 </script>
+<?php if ($sfMini !== ''): /* [SFPC] 미니맵 — 다음 문제 · 보스 단추에 올리면(휴대폰은 '지도' 단추) 뜬다. 코딩 창이 넘치는 것을 자르므로 화면 기준으로 자리를 잡는다 (12/23) */ ?>
+<?= $sfMini ?>
+<script>
+(function () {
+  var box = document.getElementById('nextBox'), mini = document.getElementById('sfMini'), btn = document.getElementById('miniBtn');
+  if (!box || !mini) return;
+  var t = 0, pinned = false;
+  function place() {
+    var r = box.getBoundingClientRect(); mini.hidden = false;
+    var w = mini.offsetWidth, hgt = mini.offsetHeight, x = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    var y = r.top - hgt - 6; if (y < 8) y = Math.min(innerHeight - hgt - 8, r.bottom + 6);
+    mini.style.left = x + 'px'; mini.style.top = Math.max(8, y) + 'px';
+  }
+  function show() { clearTimeout(t); place(); if (btn) btn.setAttribute('aria-expanded', 'true'); }
+  function hide() { mini.hidden = true; pinned = false; if (btn) btn.setAttribute('aria-expanded', 'false'); }
+  function later() { if (pinned) return; clearTimeout(t); t = setTimeout(hide, 220); }
+  function hasGo() { return !!box.querySelector('a.btn'); }             /* 다음 문제 · 보스 단추가 보일 때만 올려서 연다 */
+  box.addEventListener('mouseenter', function () { if (hasGo()) show(); });
+  box.addEventListener('mouseleave', later);
+  box.addEventListener('focusin', function (e) { if (e.target.tagName === 'A') show(); });
+  box.addEventListener('focusout', later);
+  mini.addEventListener('mouseenter', function () { clearTimeout(t); });
+  mini.addEventListener('mouseleave', later);
+  if (btn) btn.addEventListener('click', function () { if (mini.hidden || !pinned) { pinned = true; show(); } else hide(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mini.hidden) hide(); });
+  document.addEventListener('click', function (e) { if (!mini.hidden && pinned && !mini.contains(e.target) && !box.contains(e.target)) hide(); });
+  window.addEventListener('scroll', function () { if (!mini.hidden) place(); }, { passive: true });
+  window.addEventListener('resize', function () { if (!mini.hidden) place(); });
+})();
+</script>
+<?php endif; ?>
+<?php if ($sfPart > 0 && ($sfAdmin || trim(implode('', $sfGuides)) !== '')): /* [SFPC] 문법 설명 창 — 파트마다 Python · C/C++. 관리자 권한 계정은 이 창에서 바로 고친다 (12/23) */ ?>
+<div class="sfpc-guide-modal" id="sfGuide" hidden role="dialog" aria-modal="true" aria-labelledby="sfGuideT" data-part="<?= (int)$sfPart ?>">
+  <div class="in">
+    <div class="hd">
+      <h2 id="sfGuideT">문법 설명</h2>
+      <span class="sub">WORLD <?= (int)$sfPart ?> · <?= (int)$sfRange[0] ?>~<?= (int)$sfRange[1] ?>번</span>
+      <span class="tabs" role="tablist">
+        <?php foreach (SFPC_GUIDE_LANGS as $gk => $gl): ?>
+          <button type="button" role="tab" class="tab" data-lang="<?= h($gk) ?>"<?= (trim($sfGuides[$gk]) === '' && !$sfAdmin) ? ' hidden' : '' ?>><?= h($gl) ?></button>
+        <?php endforeach; ?>
+      </span>
+      <span class="grow"></span>
+      <?php if ($sfAdmin): ?><button type="button" class="btn sm" id="sfGuideEdit">수정</button><?php endif; ?>
+      <button type="button" class="x" id="sfGuideX" aria-label="닫기">×</button>
+    </div>
+    <?php foreach (SFPC_GUIDE_LANGS as $gk => $gl): ?>
+      <div class="body md" data-lang="<?= h($gk) ?>" hidden><?= trim($sfGuides[$gk]) === '' ? '<p class="none">아직 설명이 없습니다.</p>' : md($sfGuides[$gk]) ?></div>
+    <?php endforeach; ?>
+    <?php if ($sfAdmin): ?>
+      <div class="edit" id="sfGuideForm" hidden>
+        <textarea id="sfGuideSrc" class="code" rows="16" spellcheck="false" placeholder="마크다운으로 씁니다. 코드는 ``` 세 개로 감쌉니다."></textarea>
+        <div class="btnrow">
+          <button type="button" class="btn primary" id="sfGuideSave">저장</button>
+          <button type="button" class="btn" id="sfGuideCancel">취소</button>
+          <span class="small muted" id="sfGuideMsg" aria-live="polite"></span>
+        </div>
+        <p class="small muted">이 설명은 WORLD <?= (int)$sfPart ?>(<?= (int)$sfRange[0] ?>~<?= (int)$sfRange[1] ?>번)의 모든 문제에서 같은 단추로 열립니다. 비워서 저장하면 학생에게는 단추가 보이지 않습니다.</p>
+      </div>
+    <?php endif; ?>
+  </div>
+</div>
+<script>
+(function () {
+  var m = document.getElementById('sfGuide'); if (!m) return;
+  var SRC = <?= $sfAdmin ? json_encode($sfGuides, JSON_UNESCAPED_UNICODE) : 'null' ?>, PART = <?= (int)$sfPart ?>, lang = '', last = null;
+  var tabs = m.querySelectorAll('.tab'), bodies = m.querySelectorAll('.body'), form = document.getElementById('sfGuideForm'), src = document.getElementById('sfGuideSrc'),
+      editBtn = document.getElementById('sfGuideEdit'), msg = document.getElementById('sfGuideMsg');
+  function editing() { return !!form && !form.hidden; }
+  function pick(l) {
+    lang = l;
+    tabs.forEach(function (t) { var on = t.dataset.lang === l; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    bodies.forEach(function (b) { b.hidden = editing() || b.dataset.lang !== l; });
+    if (editing()) src.value = SRC[l] || '';
+  }
+  function stopEdit() { if (!form) return; form.hidden = true; editBtn.hidden = false; msg.textContent = ''; pick(lang); }
+  function open(l, from) { last = from || null; m.hidden = false; document.documentElement.classList.add('sfpc-guide-open'); if (form) stopEdit(); pick(l); m.querySelector('.x').focus(); }
+  function close() { if (editing() && src.value !== (SRC[lang] || '') && !confirm('고친 내용을 저장하지 않고 닫을까요?')) return; if (form) stopEdit(); m.hidden = true; document.documentElement.classList.remove('sfpc-guide-open'); if (last) last.focus(); }
+  document.querySelectorAll('.sfpc-guide-btn').forEach(function (b) { b.addEventListener('click', function () { open(b.dataset.lang, b); }); });
+  tabs.forEach(function (t) { t.addEventListener('click', function () {
+    if (editing() && src.value !== (SRC[lang] || '') && !confirm('고친 내용을 저장하지 않고 다른 언어로 넘어갈까요?')) return;
+    pick(t.dataset.lang); }); });
+  document.getElementById('sfGuideX').addEventListener('click', close);
+  m.addEventListener('mousedown', function (e) { if (e.target === m && !editing()) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) { e.stopPropagation(); close(); } }, true);
+  if (!form) return;
+  editBtn.addEventListener('click', function () { form.hidden = false; editBtn.hidden = true; pick(lang); src.focus(); });
+  document.getElementById('sfGuideCancel').addEventListener('click', stopEdit);
+  document.getElementById('sfGuideSave').addEventListener('click', function () {
+    var l = lang, text = src.value, save = this; save.disabled = true; msg.textContent = '저장하는 중…';
+    fetch(window.API + '?action=sfpc_guide_save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ part: PART, lang: l, body: text }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        save.disabled = false;
+        if (!j.ok) { msg.textContent = j.error || '저장하지 못했습니다.'; return; }
+        SRC[l] = j.empty ? '' : text;
+        m.querySelector('.body[data-lang="' + l + '"]').innerHTML = j.empty ? '<p class="none">아직 설명이 없습니다.</p>' : j.html;
+        var ob = document.querySelector('.sfpc-guide-btn[data-lang="' + l + '"]'); if (ob) ob.classList.toggle('empty', !!j.empty);
+        stopEdit();
+      })
+      .catch(function () { save.disabled = false; msg.textContent = '저장하지 못했습니다. 다시 눌러 주세요.'; });
+  });
+})();
+</script>
+<?php endif; ?>
 <script>window.LANG_MODES = <?= json_encode($langModes, JSON_UNESCAPED_UNICODE) ?>;</script>
 <link rel="stylesheet" href="<?= asset('cm/cm.css') ?>">
 <script src="<?= asset('cm/cm.js') ?>"></script>

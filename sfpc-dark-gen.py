@@ -19,7 +19,7 @@ import re, colorsys, pathlib
 HERE = pathlib.Path(__file__).parent
 CSS = ['style.css', 'sfpc_purple.css', 'sfpc.css', 'cm/cm.css']
 PHP_STYLE = []   # 접수 안내(.apx) · 지역별 현황은 처음부터 어두운 화면이라 건드리지 않는다
-SKIP_SEL = re.compile(r'\.apx|\.hostmark|\.lp\b|\.lp-|\.abx|\.dark\b|\.topbar\.admin|\.demobar|\.sfpc-zap|\.sfpc-boss|\.wm-|\.sfpc-world|\.char-|\.rg-')
+SKIP_SEL = re.compile(r'\.apx|\.hostmark|\.lp\b|\.lp-|\.abx|\.dark\b|\.topbar\.admin|\.demobar|\.sfpc-zap|\.sfpc-boss|\.wm-|\.sfpc-world|\.char-|\.rg-|\.sfpc-mini\b')
 NAMED = {'white': '#ffffff', 'black': '#000000'}
 COLOR = re.compile(r'#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|var\(--[\w-]+\)|\b(?:white|black)\b')
 BG = ('background', 'background-color', 'background-image')

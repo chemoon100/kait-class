@@ -14,7 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/guard.php';
 require __DIR__ . '/layout.php';
 $u = need_login();
-$team = sfpc_my_team($u);
+$team = sfpc_study_team($u);   /* 관리자 권한 계정은 팀 계정이어도 운영진 연습으로 — 몇 번이든, 기록 없이 (12/23) */
 if (!$team && !is_admin($u)) { header('Location: sfpc_study.php'); exit; }
 if (sfpc_setting('sfpc_study_open') !== '1' && !is_admin($u)) { header('Location: sfpc_study.php'); exit; }
 

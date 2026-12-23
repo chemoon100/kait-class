@@ -14,7 +14,7 @@ declare(strict_types=1);
 require __DIR__ . '/guard.php';
 require __DIR__ . '/layout.php';
 $u = me();
-$team = sfpc_my_team($u);
+$team = sfpc_study_team($u);   /* 관리자 권한 계정은 팀 계정이어도 운영진 미리 보기로 — 모든 칸이 열려 있다 (12/23) */
 $open = sfpc_setting('sfpc_study_open') === '1' || (is_admin($u) && sfpc_preview() !== 'guest');
 
 /* 방금 수료했으면 축하 화면으로 — 다만 싸울 보스가 남아 있으면 보스가 먼저다 (보스를 끝내면 그 화면에서 축하로 간다) */
