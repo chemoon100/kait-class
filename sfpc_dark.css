@@ -804,5 +804,11 @@ html.sfpc-dark .sfpc-guide-modal .tab.on{background:#534AB7; border-color:#534AB
 html.sfpc-dark .sfpc-guide-modal .x{color:#A09BC6}
 html.sfpc-dark .sfpc-guide-modal .x:hover{background:#1B122B; color:#BFBBE7}
 html.sfpc-dark .sfpc-guide-modal .body .none{color:#7C89A3}
-html.sfpc-dark .btn.nextgo{background:#0F6E56; border-color:#0F6E56; color:#FFFFFF}
-html.sfpc-dark .btn.nextgo:hover{background:#085041; border-color:#085041; color:#FFFFFF}
+/* 이전 · 다음 문제 (12/24) — 손으로 덧붙임 */
+html.sfpc-dark .btn.navgo{background:transparent; border-color:#534AB7; color:#CECBF6}
+html.sfpc-dark .btn.navgo:hover{border-color:#63EAC8; color:#AEF4E2}
+html.sfpc-dark .btn.nextgo{background:transparent; border-color:#2FA583; color:#AEF4E2}
+html.sfpc-dark .btn.nextgo:hover{background:#1B503D; color:#BBF8EB}
+html.sfpc-dark .btn.nextgo.lit{background:#0F6E56; border-color:#0F6E56; color:#FFFFFF}
+html.sfpc-dark .btn.nextgo.lit:hover{background:#085041; border-color:#085041; color:#FFFFFF}
+html.sfpc-dark .btn.navoff{background:transparent; border-color:#534AB7; color:#AFA9EC}

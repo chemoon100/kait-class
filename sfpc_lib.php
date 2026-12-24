@@ -1134,11 +1134,14 @@ function sfpc_stage_bar(?array $u, string $nav, string $root = ''): bool {
        . '<span class="pill">' . $got . ' / ' . count($need) . '</span><span class="g"></span>'
        . ($idx >= 0 && !is_admin($u) ? '<a class="ask" href="' . h($root) . 'sfpc_ask.php?new=prob&amp;no=' . $no . '">이 문제 질문하기</a>' : '')
        . ($idx > 0 ? '<a href="' . $link($idx - 1) . '">◀ ' . $idx . '번</a>' : '')
-       . ($idx >= 0 && sfpc_boss_after($idx) > 0
-            /* 월드의 마지막 문제 다음은 보스다 — 마지막 문제에는 '다음'이 없어서 지도로 돌아가야만 마지막 보스를 만날 수 있었다 (11/29).
-               아직 조건이 안 되면(문제를 덜 풀었으면) 보스 화면이 지도로 돌려보낸다 */
-            ? '<a class="toboss" href="' . h($root) . 'sfpc_boss.php?b=' . sfpc_boss_after($idx) . '">보스 ▶</a>'
-            : ($idx >= 0 && $idx < count($probs) - 1 ? '<a href="' . $link($idx + 1) . '">' . ($idx + 2) . '번 ▶</a>' : ''));
+       /* 다음 자리 — 아래 이동 단추(sfpc_study_nav)와 같은 규칙 (12/24): 보스를 지났으면 다음 문제, 보스가 열렸으면 보스, 아직이면 없음 */
+       . (function () use ($u, $idx, $probs, $link, $root) {
+           if ($idx < 0) return '';
+           $nav = sfpc_study_nav($u, $idx); $b = sfpc_boss_after($idx); $out = '';
+           if ($b > 0 && strpos($nav, 'id="bossGo"') !== false) $out .= '<a class="toboss" href="' . h($root) . 'sfpc_boss.php?b=' . $b . '">보스 ▶</a>';
+           if (strpos($nav, 'id="nextGo"') !== false) $out .= '<a href="' . $link($idx + 1) . '">' . ($idx + 2) . '번 ▶</a>';
+           return $out;
+         })();
   } else {
     $on = fn(string $f) => $page === $f ? ' class="on"' : '';
     echo '<a class="back" href="' . h($root) . 'index.php">← SFPC</a><b>공부하기</b>'
@@ -2251,6 +2254,36 @@ function sfpc_part_range(int $part): array {
   return [$from, min($n, $ends[$part - 1] ?? $n)];
 }
 /* 문제 화면의 미니맵 — 월드마다 한 줄. 지금 문제 · 맞힌 문제 · 잠긴 문제 · 보스를 보여 주고, 갈 수 있는 칸은 누르면 간다 */
+/* [SFPC] 공부하기 문제 화면의 이동 단추 (12/24): '← 이전 문제' · '다음 문제 →' 를 맞히지 않아도 늘 보여 준다.
+     · 첫 문제에는 이전이, 마지막 문제에는 다음이 없다.
+     · 이전 문제는 언제나 열려 있다 (같은 월드이거나 이미 지나온 월드).
+     · 월드의 마지막 문제(바로 뒤가 보스)에서는 '다음' 자리가 보스에 달렸다:
+         보스를 지났으면(기록했거나 넘어갔으면) 다음 문제로 (넘어간 보스는 도전 단추도 함께) · 보스가 열렸으면 '보스에게 도전' · 아직이면 '보스까지 N문제'(누를 수 없음).
+         보스 화면(sfpc_boss.php)이 들여보내는 조건과 똑같이 따진다 — 눌렀는데 지도로 튕기는 일이 없게.
+     · 운영진 미리 보기(팀이 아닌 계정 · 관리자 권한 계정)는 모두 열려 있다: 보스 연습과 다음 문제를 함께 보여 준다.
+   맞힌 문제의 '다음 문제'는 진하게(lit), 아직이면 테두리만. */
+function sfpc_study_nav(?array $u, int $idx): string {
+  $set = sfpc_study_set(false); $probs = sfpc_study_problems();
+  if (!$set || !$u || $idx < 0 || !isset($probs[$idx])) return '';
+  $team = sfpc_study_team($u); $free = !$team;
+  $solved = sfpc_study_solved((int)$u['id']); $ok = in_array((int)$probs[$idx]['id'], $solved, true);
+  $url = fn(int $i) => 'problem.php?no=' . (int)$probs[$i]['prob_no'] . '&set=' . (int)$set['id'];
+  $next = fn() => isset($probs[$idx + 1]) ? '<a class="btn nextgo' . ($ok || $free ? ' lit' : '') . '" id="nextGo" href="' . h($url($idx + 1)) . '">다음 문제 →</a>' : '';
+  $html = $idx > 0 ? '<a class="btn navgo" id="prevGo" href="' . h($url($idx - 1)) . '">← 이전 문제</a>' : '';
+  $b = sfpc_boss_after($idx);
+  if ($b === 0) return $html . $next();
+  $bossUrl = 'sfpc_boss.php?b=' . $b;
+  if ($free) return $html . '<a class="btn bossgo" id="bossGo" href="' . $bossUrl . '">보스 연습 →</a>' . $next();
+  $passed = sfpc_boss_passed((int)$team['id']);
+  if ($passed >= $b) {                                         /* 지나간 보스 — 다음 월드가 열려 있다 */
+    $n = $next(); $skipped = sfpc_boss_state(sfpc_mash_rows((int)$team['id'])[$b] ?? null) === 'skip';
+    if ($skipped) return $html . '<a class="btn navgo" id="bossGo" href="' . $bossUrl . '" title="넘어간 보스입니다 (0점). 지금 도전하면 기록이 남습니다.">넘어간 보스 도전 →</a>' . $n;
+    return $html . ($n !== '' ? $n : '<a class="btn navgo" id="bossGo" href="' . $bossUrl . '">보스 기록 →</a>');
+  }
+  $nSolved = count(array_intersect(array_map('intval', array_column($probs, 'id')), $solved)); $more = max(0, sfpc_boss_need($b) - $nSolved);
+  if ($more === 0 && $passed >= $b - 1) return $html . '<a class="btn bossgo" id="bossGo" href="' . $bossUrl . '">보스에게 도전 →</a>';
+  return $html . '<span class="btn navoff" id="bossWait" aria-disabled="true" title="이 월드의 문제를 모두 맞히면 보스에게 도전할 수 있습니다. 보스를 지나야 다음 문제가 열립니다.">보스까지 ' . $more . '문제</span>';
+}
 function sfpc_mini_map(?array $u, int $curIdx, string $root = ''): string {
   $set = sfpc_study_set(false); $probs = sfpc_study_problems();
   if (!$set || !$u || $curIdx < 0 || !isset($probs[$curIdx])) return '';

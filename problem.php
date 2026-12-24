@@ -76,7 +76,6 @@ $sfIdx = -1; $sfPart = 0; $sfGuides = []; $sfNext = ''; $sfMini = ''; $sfAdmin =
 if ($sfTall && $u && $set && (int)$set['id'] === (int)sfpc_setting('sfpc_study_set') && ($sfIdx = sfpc_study_index((int)$p['id'])) >= 0) {
   $sfProbs = sfpc_study_problems(); $sfAdmin = is_admin($u);
   $sfPart = sfpc_world_of($sfIdx) + 1; $sfGuides = sfpc_guides($sfPart); $sfRange = sfpc_part_range($sfPart);
-  if ($sfBoss === '' && $sfIdx < count($sfProbs) - 1) $sfNext = 'problem.php?no=' . (int)$sfProbs[$sfIdx + 1]['prob_no'] . '&set=' . (int)$set['id'];
   $sfMini = sfpc_mini_map($u, $sfIdx);
 }
 
@@ -250,7 +249,7 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
              data-nopaste="<?= $noPaste ? '1' : '0' ?>"
              data-cool="<?= (int)SUBMIT_COOLDOWN ?>" data-coolleft="<?= (int)$coolLeft ?>"<?php if ($aiStage !== ''): ?>
              data-pastemodal="1" data-pastetext="<?= h(sfpc_ai_paste_text($aiStage)) ?>"<?php endif; ?>
-             data-boss="<?= h($sfBoss) ?>" data-tall="<?= $sfTall ? '1' : '0' ?>" data-keep="<?= $sfKeep ? '1' : '0' ?>" data-uid="<?= (int)$u['id'] ?>"
+             data-boss="<?= $sfIdx >= 0 ? '' : h($sfBoss) ?>" data-nav="<?= $sfIdx >= 0 ? '1' : '0' ?>" data-tall="<?= $sfTall ? '1' : '0' ?>" data-keep="<?= $sfKeep ? '1' : '0' ?>" data-uid="<?= (int)$u['id'] ?>"
              data-pastemsg="<?= h($isAssess
                  ? '이 평가에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.'
                  : (function_exists('sfpc_site') && sfpc_site() ? '바깥에서 복사한 글은 붙여넣을 수 없습니다. (이 화면의 코드 · 예제는 됩니다)' : '이 수업에서는 붙여넣기를 할 수 없습니다. 직접 입력하세요.')) ?>">
@@ -290,9 +289,9 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
                       placeholder="<?= h($ph) ?>"></textarea>
             <div class="btnrow edbar">
               <button class="btn primary" id="submitBtn" type="button">제출하기</button>
-              <span class="sfpc-nextbox" id="nextBox"><span id="afterBtns"><?php if ($sfBoss !== '' && $solved): /* 이미 맞힌 문제를 다시 열었을 때도 */ ?><a class="btn bossgo" id="bossGo" href="<?= h($sfBoss) ?>">보스에게 도전 →</a><?php endif; ?></span><?php
-                if ($sfNext !== ''): /* [SFPC] 맞히면 지도로 나가지 않고 바로 다음 문제로 (관리자 권한 계정에게는 언제나). 올려 두면 미니맵이 뜬다 (12/23) */
-                ?><span id="nextWrap"<?= ($solved || $sfAdmin) ? '' : ' hidden' ?>><a class="btn nextgo" id="nextGo" href="<?= h($sfNext) ?>">다음 문제 →</a></span><?php endif;
+              <span class="sfpc-nextbox" id="nextBox"><span id="afterBtns"><?php if ($sfBoss !== '' && $solved && $sfIdx < 0): /* 공부하기 묶음이 아닌데 보스가 걸린 옛 경우 */ ?><a class="btn bossgo" id="bossGo" href="<?= h($sfBoss) ?>">보스에게 도전 →</a><?php endif; ?></span><?php
+                if ($sfIdx >= 0): /* [SFPC] 이전 · 다음 문제 — 맞히지 않아도 늘 보인다. 월드의 마지막 문제에서는 보스 단추 (12/24). 올려 두면 미니맵이 뜬다 */
+                ?><span id="navBtns"><?= sfpc_study_nav($u, $sfIdx) ?></span><?php endif;
                 if ($sfMini !== ''): ?><button type="button" class="btn sm sfpc-mini-btn" id="miniBtn" aria-controls="sfMini" aria-expanded="false" title="지금 어디인지 봅니다">지도</button><?php endif; ?></span>
               <button class="btn" id="runToggle" type="button" aria-expanded="false" aria-controls="runBox">실행하기</button>
               <span class="small muted runhint" id="runHint" hidden>채점이 아니며, 맞았는지 알려주지 않습니다.</span>

@@ -598,7 +598,13 @@ async function apiThenReload(action, data, confirmMsg){
         }
         /* [SFPC] 공부하기: 맞히면 '다음 문제' 단추를 보이고, 미니맵의 지금 칸을 맞힌 칸으로 바꾼다 (12/23) */
         if (!assess && j.verdict === 'AC') {
-          var nw = document.getElementById('nextWrap'); if (nw) nw.hidden = false;
+          var nb = document.getElementById('navBtns');           /* 이동 단추를 서버에서 다시 받는다 — 보스가 열렸는지는 서버가 안다 (12/24) */
+          if (nb) {
+            var ng = document.getElementById('nextGo'); if (ng) ng.classList.add('lit');
+            fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (t) {
+              var d = new DOMParser().parseFromString(t, 'text/html').getElementById('navBtns'); if (d && d.innerHTML !== '') nb.innerHTML = d.innerHTML;
+            }).catch(function () {});
+          }
           var mc = document.querySelector('#sfMini .c.cur'); if (mc) mc.classList.add('ok');
         }
         /* 채점이 끝나면 목록을 새로 읽어 최근 제출에 반영한다 */

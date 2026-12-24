@@ -987,8 +987,16 @@ html.sfpc-guide-open{overflow:hidden}
 .sfpc-nextbox{display:inline-flex; align-items:center; gap:8px}
 .sfpc-nextbox #afterBtns:empty{display:none}
 .sfpc-nextbox [hidden]{display:none}
-.btn.nextgo{background:#0F6E56; border-color:#0F6E56; color:#fff; font-weight:800}
-.btn.nextgo:hover{background:#085041; border-color:#085041; color:#fff}
+/* 이전 · 다음 문제 (12/24): 늘 보인다. 맞힌 문제의 '다음'만 진하게 */
+.sfpc-nextbox #navBtns{display:inline-flex; align-items:center; gap:8px} .sfpc-nextbox #navBtns:empty{display:none}
+.btn.navgo, .btn.nextgo{background:transparent; border-color:#0F6E56; color:#0F6E56; font-weight:700}
+.btn.navgo{border-color:var(--line, #C9C6E8); color:inherit}
+.btn.navgo:hover{border-color:#0F6E56; color:#0F6E56}
+.btn.nextgo:hover{background:#E1F5EE; color:#085041}
+.btn.nextgo.lit{background:#0F6E56; border-color:#0F6E56; color:#fff; font-weight:800}
+.btn.nextgo.lit:hover{background:#085041; border-color:#085041; color:#fff}
+.btn.navoff{background:transparent; border-style:dashed; opacity:.6; cursor:default; pointer-events:auto}
+.btn.navoff:hover{background:transparent}
 .sfpc-mini-btn{display:none}
 @media (hover:none){ .sfpc-mini-btn{display:inline-flex} }
 .sfpc-mini{position:fixed; z-index:150; left:8px; top:8px; max-width:calc(100vw - 16px)}
