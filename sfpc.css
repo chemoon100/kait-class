@@ -879,3 +879,5 @@ body:has(.abx) .foot-in b{color:#fff}
 .sfpc-share{margin-top:10px}
 .sfpc-share > summary{cursor:pointer; font-weight:600}
 .sfpc-share-t{margin:8px 0; padding:12px 14px; border:1px solid #D8D4F0; border-radius:10px; background:#FAFAFE; font:inherit; font-size:14px; line-height:1.6; white-space:pre-wrap; word-break:break-word; user-select:all}
+.sfpc-way label.shut{cursor:not-allowed; opacity:.6; background:var(--bg-2, #F4F5F8)}
+.sfpc-way label.shut em{font-style:normal; font-size:11px; font-weight:700; margin-left:6px; padding:1px 7px; border-radius:99px; background:#FDE8E8; color:#B42318}

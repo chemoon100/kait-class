@@ -77,6 +77,7 @@ const SFPC_SHIRTS = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
 const SFPC_DEFAULTS = [
   'sfpc_title'        => '2026 SFPC 충북',
   'sfpc_host_region'  => '충북',                 // 이 지역의 학생 팀만 오프라인(대회장) 참가를 고를 수 있다
+  'sfpc_onsite_due'   => '',                     // 현장 참가 선택 마감 (YYYY-MM-DD HH:MM). 그 뒤에는 새로 현장 참가를 고르지 못한다 (이미 현장인 팀은 그대로)
   'sfpc_shirt_due'    => '',                     // 티셔츠 조사 마감 (YYYY-MM-DD HH:MM). 그 뒤에 오프라인으로 바꾼 팀은 티셔츠를 못 받을 수 있다
   'sfpc_apply_from'   => '2026-11-27 00:00',
   'sfpc_apply_to'     => '2027-01-03 23:59',
@@ -767,6 +768,8 @@ function sfpc_is_onsite(string $region): bool {
 function sfpc_can_onsite(string $kind, string $region): bool { return $kind === 'student' && sfpc_is_onsite($region); }
 function sfpc_way_name(array $t): string { return (int)($t['onsite'] ?? 0) ? '현장' : '온라인'; }
 /* 티셔츠 조사가 마감되었는지 */
+/* 현장 참가 선택 마감 — 지난 뒤에는 새 접수 · 온라인에서 현장으로 바꾸기를 막는다. 이미 현장인 팀과 운영자는 그대로 */
+function sfpc_onsite_closed(): bool { $d = sfpc_ts(sfpc_setting('sfpc_onsite_due')); return $d > 0 && time() >= $d; }
 function sfpc_shirt_closed(): bool { $d = sfpc_ts(sfpc_setting('sfpc_shirt_due')); return $d > 0 && time() > $d + 59; }
 /* 교사 · 예비교사 팀은 옵저버 — 대회에 참가하지만 어떤 순위에도 나오지 않는다 */
 function sfpc_is_observer_team(array $t): bool { return ($t['kind'] ?? '') === 'teacher'; }
