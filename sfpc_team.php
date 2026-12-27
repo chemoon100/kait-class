@@ -48,6 +48,8 @@ if ($team && $team['status'] === 'canceled' && !is_admin($u)) { header('Location
 $cats       = array_filter(SFPC_CATS, fn($c) => $c['kind'] === $kind);
 $host       = sfpc_setting('sfpc_host_region');
 $hasSchools = sfpc_school_count() > 0;
+/* 현장 참가 선택 마감 — 새로 고르는 것만 막는다. 이미 현장인 팀과 운영자는 그대로 */
+$onsiteShut = sfpc_onsite_closed() && !is_admin($u) && !($team && (int)$team['onsite']);
 
 /* ── 화면에 채울 값 ── */
 $in = [
@@ -95,6 +97,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   /* 온라인 / 오프라인은 개최 지역의 학생 팀만 고른다. 나머지는 언제나 온라인이고 티셔츠도 없다. */
   $canOn  = sfpc_can_onsite($kind, $in['region']);
   if ($canOn && !in_array($in['way'], ['on', 'off'], true)) $errs[] = '참가 방식(현장 · 온라인)을 고르세요.';
+  /* 현장 참가 선택이 마감되면 새로 고르지 못한다 — 이미 현장인 팀과 운영자가 고치는 경우는 그대로 */
+  if ($canOn && $in['way'] === 'off' && $onsiteShut) { $errs[] = '현장 참가 접수는 마감되었습니다. 온라인으로 접수해 주세요.'; $in['way'] = 'on'; }
   $onsite = $canOn && $in['way'] === 'off';
   $in['onsite'] = $onsite ? 1 : 0;
 
@@ -267,12 +271,18 @@ sfpc_css();
       <div class="field<?= $canOnUi ? '' : ' sfpc-hide' ?>" id="wayBox">
         <label>참가 방식</label>
         <div class="sfpc-way">
+          <?php if ($onsiteShut): ?>
+          <label class="shut"><input type="radio" name="way" value="off" disabled>
+            <span><b>현장 참가 <em>마감</em></b><small>현장 참가 접수는 마감되었습니다.</small></span></label>
+          <?php else: ?>
           <label><input type="radio" name="way" value="off"<?= $in['way'] === 'off' ? ' checked' : '' ?>>
             <span><b>현장 참가</b><small>팀 전체가 현장에 와서 참가합니다. 기념 티셔츠를 드립니다.</small></span></label>
-          <label><input type="radio" name="way" value="on"<?= $in['way'] === 'on' ? ' checked' : '' ?>>
+          <?php endif; ?>
+          <label><input type="radio" name="way" value="on"<?= ($in['way'] === 'on' || $onsiteShut) ? ' checked' : '' ?>>
             <span><b>온라인</b><small>팀 전체가 학교나 집에서 참가합니다.</small></span></label>
         </div>
-        <span class="hint"><b><?= h($host) ?></b> 지역 학생 팀만 고릅니다. 접수 기간에는 수정에서 바꿀 수 있습니다.</span>
+        <?php if ($onsiteShut): ?><span class="hint"><b>현장 참가 접수는 마감되었습니다.</b> 지금은 온라인으로만 접수할 수 있습니다.</span>
+        <?php else: ?><span class="hint"><b><?= h($host) ?></b> 지역 학생 팀만 고릅니다. 접수 기간에는 수정에서 바꿀 수 있습니다.</span><?php endif; ?>
       </div>
       <p class="note info small sfpc-hide" id="onsiteNote" style="margin:-4px 0 16px">
         <?php if ($shirtLate): ?><b>티셔츠 조사가 마감되었습니다.</b> 지금 현장 참가로 접수하거나 바꾸면 기념 티셔츠를 받지 못할 수 있습니다. 사이즈는 적어 주세요.

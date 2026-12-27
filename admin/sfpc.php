@@ -564,6 +564,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('sfpc_apply_to', substr($to, 0, 16));
     $sd = str_replace('T', ' ', trim((string)($_POST['shirt_due'] ?? '')));
     setting_set('sfpc_shirt_due', ($sd !== '' && sfpc_ts($sd)) ? substr($sd, 0, 16) : '');
+    if (isset($_POST['onsite_due_sent'])) { $od = str_replace('T', ' ', trim((string)($_POST['onsite_due'] ?? '')));
+      setting_set('sfpc_onsite_due', ($od !== '' && sfpc_ts($od)) ? substr($od, 0, 16) : ''); }
     setting_set('sfpc_schedule', trim((string)($_POST['schedule'] ?? '')));
     setting_set('sfpc_privacy', trim((string)($_POST['privacy'] ?? '')));
     setting_set('sfpc_mail_guide', trim(str_replace("\r\n", "\n", (string)($_POST['mail_guide'] ?? ''))));
@@ -1591,6 +1593,10 @@ sfpc_css('../');
       <div class="field" style="max-width:340px"><label for="sd">티셔츠 조사 마감 <span class="hint" style="display:inline">비워 두면 마감 없음</span></label>
         <input type="datetime-local" id="sd" name="shirt_due" value="<?= h($dt('sfpc_shirt_due')) ?>">
         <span class="hint">이 뒤에 오프라인으로 접수하거나 바꾸는 팀에게 "티셔츠를 받지 못할 수 있다"고 안내합니다. 변경 자체는 막지 않습니다.</span></div>
+      <div class="field" style="max-width:340px"><label for="so">현장 참가 선택 마감 <span class="hint" style="display:inline">비워 두면 마감 없음</span></label>
+        <input type="hidden" name="onsite_due_sent" value="1">
+        <input type="datetime-local" id="so" name="onsite_due" value="<?= h($dt('sfpc_onsite_due')) ?>">
+        <span class="hint">이 시각부터 <?= h(sfpc_setting('sfpc_host_region')) ?> 학생 팀이 새로 현장 참가를 고르지 못합니다(온라인만). 이미 현장으로 접수한 팀은 그대로이고, 운영자는 팀 수정에서 계속 바꿀 수 있습니다.<?= sfpc_onsite_closed() ? ' <b>지금 마감된 상태입니다.</b>' : '' ?></span></div>
       <div class="field"><label for="sc">문의 이메일</label>
         <input type="text" id="sc" name="contact" maxlength="100" value="<?= h(sfpc_setting('sfpc_contact')) ?>" style="max-width:340px"></div>
     </fieldset>
