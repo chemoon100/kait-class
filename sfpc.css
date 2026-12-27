@@ -1066,3 +1066,6 @@ html.sfpc-guide-open{overflow:hidden}
 .sfpc-guide-modal .body table{width:auto; max-width:100%}
 .sfpc-guide-modal .body th{background:#F3F1FF; text-align:left}
 .sfpc-guide-modal .body p > strong:only-child{display:inline-block; font-size:.86em; color:#534AB7; letter-spacing:.02em}
+/* (12/27) 코드 글꼴: 원래 목록에는 맥에 있는 고정폭 글꼴이 없어 Pretendard(가변폭)로 떨어졌다 — 들여쓰기가 어긋나 보였다. 맥 글꼴을 Pretendard 앞에 넣는다 */
+:root{--mono:"D2Coding","Cascadia Mono",Consolas,"SF Mono",Menlo,Monaco,"DejaVu Sans Mono","Nanum Gothic Coding",Pretendard,monospace}
+.md pre code, .sfpc-guide-modal .body pre code{background:transparent; padding:0}

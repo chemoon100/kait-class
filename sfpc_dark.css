@@ -829,3 +829,4 @@ html.sfpc-dark .sfpc-guide-modal .body h3{color:#CECBF6}
 html.sfpc-dark .sfpc-guide-modal .body pre{background:#1D132F; border-color:#3D2B5C}
 html.sfpc-dark .sfpc-guide-modal .body th{background:#2A1D45}
 html.sfpc-dark .sfpc-guide-modal .body p > strong:only-child{color:#AFA9EC}
+html.sfpc-dark .md pre code, html.sfpc-dark .sfpc-guide-modal .body pre code{background:transparent}
