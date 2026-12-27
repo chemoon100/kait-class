@@ -579,6 +579,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect_with('설정을 저장했습니다.');
   }
 
+  /* 서버 알림 (12/27) — 디스코드 웹후크 주소는 DB 가 아니라 자료 폴더의 파일에 두고, 화면에 다시 보여 주지 않는다 */
+  if ($act === 'alert_save' || $act === 'alert_test') {
+    if (DEMO_MODE) redirect_with('', DEMO_BLOCKED);
+    require_once __DIR__ . '/../sfpc_alert.php';
+    $c = sfpc_alert_conf();
+    if ($act === 'alert_test') {
+      if (!sfpc_alert_on($c)) redirect_with('', '디스코드 주소나 받을 메일을 먼저 저장하세요.');
+      $r = sfpc_alert_send('🔔 시험 알림입니다. 이 글이 보이면 서버 알림이 제대로 가고 있습니다.', $c);
+      $say = fn(string $k, string $name) => $r[$k] === 'off' ? '' : $name . ' ' . ($r[$k] === '' ? '보냄' : '실패(' . $r[$k] . ')');
+      $msg = implode(' · ', array_filter([$say('discord', '디스코드'), $say('mail', '메일')]));
+      ($r['discord'] === '' || $r['mail'] === '') ? redirect_with('시험 알림: ' . $msg) : redirect_with('', '시험 알림: ' . $msg);
+    }
+    $u = rtrim(trim((string)($_POST['alert_discord'] ?? '')), '/');
+    if (!empty($_POST['alert_discord_del'])) $c['discord'] = '';
+    elseif ($u !== '') {
+      if (!preg_match(SFPC_ALERT_DISCORD_RE, $u)) redirect_with('', '디스코드 웹후크 주소가 아닙니다. 디스코드의 "웹후크 URL 복사"로 복사한 주소(https://discord.com/api/webhooks/…)를 그대로 붙여 넣으세요.');
+      $c['discord'] = $u;
+    }
+    $ok = [];
+    foreach (preg_split('/[\s,;]+/', (string)($_POST['alert_mailto'] ?? '')) as $m) if ($m !== '' && filter_var($m, FILTER_VALIDATE_EMAIL) && !preg_match('/[<>]/', $m)) $ok[strtolower($m)] = $m;
+    $c['mailto'] = array_slice(array_values($ok), 0, 5);
+    $w = trim((string)($_POST['alert_watch'] ?? ''));
+    if ($w !== '' && !preg_match('#^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~/%-]*)?$#', $w)) redirect_with('', '지켜볼 주소는 https://sfpc.kr/sfpc_health.php 처럼 적어 주세요.');
+    $c['watch'] = substr($w, 0, 200);
+    $c['min'] = max(1, min(30, (int)($_POST['alert_min'] ?? 2)));
+    $c['label'] = substr(preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')), 0, 60);
+    if (!sfpc_alert_save($c)) redirect_with('', '설정 파일을 쓰지 못했습니다. 자료 폴더의 권한을 확인해 주세요.');
+    redirect_with('서버 알림 설정을 저장했습니다.' . (sfpc_alert_on($c) ? ' "시험 알림 보내기"로 실제로 오는지 확인해 주세요.' : ' 디스코드 주소와 메일이 모두 비어 있어 알림은 꺼져 있습니다.'));
+  }
+
   if ($act === 'neis') {
     if (DEMO_MODE) redirect_with('', DEMO_BLOCKED);
     $key = trim((string)($_POST['neis_key'] ?? ''));
@@ -1690,6 +1720,35 @@ sfpc_css('../');
     });
   });
   </script>
+  <?php require_once __DIR__ . '/../sfpc_alert.php'; $al = sfpc_alert_conf(); $alSt = sfpc_alert_state();
+        $alNow = array_merge(array_map(fn($e) => '채점 서버 "' . ($e['name'] ?? '') . '"', array_filter((array)$alSt['srv'], fn($e) => !empty($e['sent']))), !empty($alSt['watch']['sent']) ? ['지켜보는 주소'] : []); ?>
+  <div class="sec" id="alert">
+    <h2>서버 알림</h2>
+    <p class="desc">켜 둔 채점 서버가 정해 둔 시간 넘게 응답하지 않으면 알리고, 돌아오면 다시 알립니다. 같은 장애는 처음 한 번, 그 뒤 한 시간마다 한 번만 알립니다.
+      알림만 보냅니다 — 서버를 다시 켜는 일은 사람이 합니다. 채점 일꾼이 1분마다 살핍니다.
+      <?php if ($alNow): ?><br><b style="color:#c0392b">지금 알림이 나가 있는 것: <?= h(implode(', ', $alNow)) ?></b><?php endif; ?></p>
+    <form method="post" autocomplete="off">
+      <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="alert_save">
+      <div class="field"><label for="ald">디스코드 웹후크 주소 <span class="hint" style="display:inline"><?= $al['discord'] !== '' ? '<b>저장되어 있습니다</b> · 바꿀 때만 새 주소를 붙여 넣으세요' : '아직 없습니다' ?></span></label>
+        <input type="password" id="ald" name="alert_discord" maxlength="300" autocomplete="new-password" spellcheck="false" placeholder="<?= $al['discord'] !== '' ? '(저장된 주소를 그대로 씁니다)' : 'https://discord.com/api/webhooks/…' ?>" style="width:100%; max-width:520px">
+        <span class="small muted">디스코드 채널 설정 → 연동 → 웹후크 → "웹후크 URL 복사". 이 주소를 아는 사람은 누구나 그 방에 글을 올릴 수 있으니 비밀번호처럼 다뤄 주세요. 저장한 뒤에는 화면에 다시 보이지 않습니다.
+        <?php if ($al['discord'] !== ''): ?><label style="display:inline; margin-left:8px"><input type="checkbox" name="alert_discord_del" value="1"> 저장된 주소 지우기</label><?php endif; ?></span></div>
+      <div class="field"><label for="alm">알림 받을 메일 <span class="hint" style="display:inline">한 줄에 하나 · 5개까지 · 비워 두면 메일로는 보내지 않습니다</span></label>
+        <textarea id="alm" name="alert_mailto" rows="2" style="width:100%; max-width:520px" placeholder="name@example.com" spellcheck="false"><?= h(implode("\n", $al['mailto'])) ?></textarea>
+        <span class="small muted">인증 메일과 같은 통로 · 같은 하루 한도를 씁니다.<?= sfpc_mail_on() ? '' : ' <b>지금은 메일 보내기가 꺼져 있습니다.</b>' ?></span></div>
+      <div class="field"><label for="alw">지켜볼 주소 <span class="hint" style="display:inline">다른 서버가 살아 있는지 이 서버가 1분마다 열어 봅니다 · 비워 두면 하지 않습니다</span></label>
+        <input type="url" id="alw" name="alert_watch" maxlength="200" placeholder="https://sfpc.kr/sfpc_health.php" style="width:100%; max-width:520px" value="<?= h($al['watch']) ?>">
+        <span class="small muted">서버는 자기가 죽은 것을 스스로 알릴 수 없습니다. 시험 서버에는 본서버 주소를 적어 두세요.</span></div>
+      <div class="field"><label for="aln">몇 분 응답이 없으면 알릴까요</label>
+        <input type="number" id="aln" name="alert_min" min="1" max="30" value="<?= (int)$al['min'] ?>" style="width:90px"> 분</div>
+      <button class="btn primary" type="submit">저장</button>
+    </form>
+    <form method="post" style="margin-top:10px">
+      <?= sfpc_csrf_field() ?><input type="hidden" name="act" value="alert_test">
+      <button class="btn" type="submit"<?= sfpc_alert_on($al) ? '' : ' disabled' ?>>시험 알림 보내기</button>
+      <span class="small muted">저장된 설정으로 지금 한 건을 보냅니다.</span>
+    </form>
+  </div>
 <?php endif; ?>
 </div>
 <?php page_foot('../'); ?>

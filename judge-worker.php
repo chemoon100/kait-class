@@ -31,6 +31,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/judge0.php';
+require_once __DIR__ . '/sfpc_alert.php';   /* [SFPC] 서버 알림 */
 
 /* ── 설정 ─────────────────────────────────────── */
 const IDLE_SLEEP   = 300000;   /* 할 일이 없을 때 쉬는 시간 (마이크로초) */
@@ -491,6 +492,7 @@ while ($running) {
     sweep_runs();
     pool_tick();          /* [SFPC] 채점 서버가 살아 있는지 살피고, 죽은 서버의 제출을 되돌린다 */
     monitor_sample();     /* [SFPC] 모니터링 화면의 지난 기록 (1분마다) */
+    sfpc_alert_loop();    /* [SFPC] 채점 서버 · 지켜볼 주소가 죽으면 사람에게 알린다 (1분마다) */
     if (!$a && !$b && !$r1 && !$r2) usleep(IDLE_SLEEP);
   } catch (Throwable $e) {
     /* 루프 자체는 절대 죽지 않게 한다 */
