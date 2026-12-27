@@ -130,6 +130,7 @@ switch ($action) {
     $p = one("SELECT id, prob_no, active FROM problems WHERE id = ?", [$pid]);
     if (!$p) jerr('문제를 찾을 수 없습니다', 404);
     if (!problem_visible($me, $p, $setId)) jerr('지금은 제출할 수 없는 문제입니다', 403);
+    if (function_exists('sfpc_api_block') && ($why = sfpc_api_block($me, $setId, (int)$pid)) !== '') jerr($why, 403);   /* [SFPC] 닫혀 있는 공부하기 · 대회 묶음 */
 
     $tcCnt = (int)col("SELECT COUNT(*) FROM testcases WHERE problem_id = ?", [$pid]);
     if ($tcCnt === 0) jerr('이 문제는 아직 채점 준비가 되지 않았습니다');
@@ -272,6 +273,7 @@ switch ($action) {
     if ($p && !problem_visible($me, $p, isset($b['set_id']) ? (int)$b['set_id'] : null)) {
       jerr('지금은 실행할 수 없는 문제입니다', 403);
     }
+    if ($p) { if (function_exists('sfpc_api_block') && ($why = sfpc_api_block($me, isset($b['set_id']) ? (int)$b['set_id'] : null, (int)$pid)) !== '') jerr($why, 403); }
 
     $last = col("SELECT created_at FROM runs WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$me['id']]);
     if ($last) {
@@ -303,6 +305,7 @@ switch ($action) {
     $p = $pid ? one("SELECT id, active FROM problems WHERE id = ?", [$pid]) : null;
     if (!$p) jerr('문제를 찾을 수 없습니다', 404);
     if (!problem_visible($me, $p, isset($b['set_id']) ? (int)$b['set_id'] : null)) jerr('지금은 실행할 수 없는 문제입니다', 403);
+    if (function_exists('sfpc_api_block') && ($why = sfpc_api_block($me, isset($b['set_id']) ? (int)$b['set_id'] : null, (int)$pid)) !== '') jerr($why, 403);
     $samples = all("SELECT input FROM testcases WHERE problem_id = ? AND is_sample = 1 ORDER BY seq, id LIMIT 5", [$pid]);
     if (!$samples) jerr('이 문제에는 공개된 예시가 없습니다');
     $last = col("SELECT created_at FROM runs WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$me['id']]);

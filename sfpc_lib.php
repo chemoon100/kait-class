@@ -1037,6 +1037,35 @@ function sfpc_dark(): bool { return sfpc_site() && sfpc_setting('sfpc_dark') ===
 function sfpc_about_open(): bool { return sfpc_setting('sfpc_about_open') === '1'; }
 function sfpc_region_open(): bool { return sfpc_setting('sfpc_region_open') === '1'; }
 
+/* 제출 · 실행 요청(api.php)에도 화면과 같은 문을 둔다 (12/27).
+   화면(sfpc_site_gate)만 막으면, 문제 번호와 묶음 번호를 아는 계정이 요청을 직접 보내 닫혀 있는 공부하기 · 준비하기 · 도전하기 · 기출 문제에
+   제출하고 채점 결과를 받아 볼 수 있다. 막아야 하면 까닭을, 괜찮으면 빈 문자열을 돌려준다. */
+function sfpc_api_block(?array $u, ?int $setId, int $pid): string {
+  if (!sfpc_site() || is_admin($u) || !$setId) return '';
+  $study = (int)sfpc_setting('sfpc_study_set');
+  if ($study > 0 && $setId === $study) {
+    if (sfpc_setting('sfpc_study_open') !== '1') return '공부하기는 아직 열리지 않았습니다';
+    $team = sfpc_my_team($u);
+    if ($team) foreach (sfpc_study_problems() as $i => $p) {
+      if ((int)$p['id'] === $pid && !sfpc_world_open((int)$team['id'], $i)) return '아직 열리지 않은 문제입니다';
+    }
+    return '';
+  }
+  $stage = sfpc_set_stage($setId);
+  if (in_array($stage, ['sfpc_ready', 'sfpc_contest', 'sfpc_practice'], true)) {
+    $team = sfpc_my_team($u);
+    if ($stage === 'sfpc_practice') {
+      $run = ($team && sfpc_setting('sfpc_practice_open') === '1') ? sfpc_run_active((int)$team['id']) : null;
+      return (!$run || (int)$run['set_id'] !== $setId) ? '지금은 열려 있지 않습니다' : '';
+    }
+    $sw = $stage === 'sfpc_ready' ? 'sfpc_ready_open' : 'sfpc_contest_open';
+    return (!$team || $team['status'] !== 'submitted' || sfpc_setting($sw) !== '1' || sfpc_round_time(sfpc_round_by_set($setId))['state'] !== 'open') ? '지금은 열려 있지 않습니다' : '';
+  }
+  $kset = (int)sfpc_setting('sfpc_kichul_set');
+  if ($kset > 0 && $setId === $kset && !sfpc_kichul_open()) return '지금은 열려 있지 않습니다';
+  return '';
+}
+
 const SFPC_STAFF_NAV = ['problems', 'tags', 'results', 'lessons', 'assessments'];   /* 운영진만 */
 /* 기존 화면을 막고, 위쪽 메뉴에서 불 켤 항목을 돌려준다.
    공부하기의 문제는 기존 채점 화면(problem.php?set=…)을 그대로 쓰므로, 공부하기 묶음 안에서는 통과시킨다. */
