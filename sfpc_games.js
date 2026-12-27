@@ -306,7 +306,9 @@
       this.notes = d.notes.map(function (n) { return { t: n[0], lane: n[1], r: '' }; }); this.total = d.ms; this.bpm = d.bpm; this.bars = d.bars; this.lead = d.lead; this.max = d.max; this.need = d.need; this.every = d.every || 5;
       this.seq = ''; this.p = this.gd = this.ms_ = this.x = this.combo = this.best = this.bonus = this.pts = 0; this.judge = null; this.floats = []; this.now = -3000;
     },
-    go: function () { this.t0 = SND.beat(this.bpm, this.bars, this.lead); },
+    go: function () { this.t0 = SND.beat(this.bpm, this.bars, this.lead); this.first = this.notes.length ? this.notes[0].t : 0; },
+    /* 곡이 시작된 뒤 흐른 시간 — 소리 시계(귀에 들리는 때)를 따른다. 소리를 쓸 수 없으면 화면 시계 */
+    clock: function (now) { var c = SND.beatClock ? SND.beatClock(now) : null; return c === null ? now - this.t0 : c; },
     status: function () { return this.pts + '점 · 콤보 ' + this.combo; },
     partial: function () { return { r: this.seq }; },
     add: function (ch, lane) {
@@ -326,18 +328,20 @@
       if (lane === undefined) return false;
       if (e.repeat) return true;
       this.press[lane] = 1; this.glow[lane] = 1;
-      var t = performance.now() - this.t0, best = null, bd = 1e9;
+      var pn = performance.now(), at = typeof e.timeStamp === 'number' && e.timeStamp > 0 && pn - e.timeStamp >= 0 && pn - e.timeStamp < 120 ? e.timeStamp : pn;   /* 글쇠가 눌린 바로 그때 */
+      var t = this.clock(at), best = null, bd = 1e9;
+      SND.note(TONES[Math.max(0, Math.floor(t / (240000 / this.bpm))) % 4][lane], 0.18);        /* 누르는 순간 늘 소리가 난다 */
       for (var i = 0; i < this.notes.length; i++) { var n = this.notes[i]; if (n.r !== '' || n.lane !== lane) continue; var d = Math.abs(n.t - t); if (d < bd) { bd = d; best = n; } if (n.t - t > this.GOOD) break; }
       if (best && bd <= this.GOOD) {
         best.r = bd <= this.PERF ? 'P' : 'G'; this.add(best.r, lane);
-        SND.note(TONES[Math.floor(best.t / (240000 / this.bpm)) % 4][lane], 0.18); if (best.r === 'P') sfx('perfect');
+        if (best.r === 'P') sfx('perfect');
         burst(320 + lane * 90 + 45, 388, best.r === 'P' ? 12 : 6, LANE_COL[lane], 280);
-      } else { this.add('X', lane); sfx('empty'); }
+      } else if (t >= this.first - this.GOOD) { this.add('X', lane); sfx('empty'); }        /* 첫 노트가 오기 전에는 눌러도 감점하지 않는다 */
       return true;
     },
     keyup_: function (e) { var lane = LANE_KEY[e.code] !== undefined ? LANE_KEY[e.code] : LANE_KEY[String(e.key).toLowerCase()]; if (lane !== undefined) this.press[lane] = 0; },
     tick: function (now) {
-      var t = now - this.t0; this.now = t;
+      var t = this.clock(now); this.now = t;
       for (var i = 0; i < this.notes.length; i++) { var n = this.notes[i]; if (n.r === '' && t - n.t > this.GOOD) { n.r = 'M'; this.add('M', n.lane); } if (n.t - t > this.GOOD) break; }
       if (t >= this.total) { SND.beatStop(); finish({ r: this.seq }, this.pts + '점 (정확 ' + this.p + ' · 좋음 ' + this.gd + ' · 놓침 ' + this.ms_ + ' · 헛누름 ' + this.x + ' · 가장 긴 콤보 ' + this.best + '). ' + this.need + '점이면 100점입니다.'); }
     },
@@ -382,7 +386,7 @@
   /* ── 값 받기 — 칸 없이 부드럽게. 누르고 있을수록 빨라지고, 떼면 미끄러지다 멈춘다 ── */
   var COL = { 1: '#85B7EB', 2: '#5DCAA5', 3: '#FAC775', 4: '#F0997B', 5: '#ED93B1' };
   var Catch = {
-    timed: true, FALL: 2.3, FX: 140, FW: 720, HALF: 30, REACH: 46, ACC: 2600, V0: 520, V1: 940, RAMP: 0.6, DRAG: 7,
+    timed: true, FALL: 1.7, FX: 140, FW: 720, HALF: 30, REACH: 46, ACC: 2600, V0: 520, V1: 940, RAMP: 0.6, DRAG: 7,
     items: [], x: 500, v: 0, hold: 0, L: 0, R: 0, got: [0, 0, 0, 0, 0, 0], bombs: 0, sum: 0, lives: 3, sec: 30, t0: 0, flash: 0, pops: [], face: 1,
     lo: function () { return this.FX + this.HALF; }, hi: function () { return this.FX + this.FW - this.HALF; },
     begin: function (d) {

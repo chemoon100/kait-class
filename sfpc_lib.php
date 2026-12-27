@@ -2074,23 +2074,26 @@ function sfpc_type_score(int $pts): int { return (int)min(100, round($pts * 100 
    네 줄(D F J K)로 떨어지는 노트를 판정선에 닿을 때 누른다. 모든 팀이 같은 채보를 친다.
      · 정확(P) 2점 · 좋음(G) 1점 · 놓침(M) 0점 · 노트가 없는데 누름(X) -1점. P · G 는 콤보 +1, M · X 는 콤보 0.
      · 콤보가 5의 배수가 될 때마다 덤으로 +1점.
-   전부 정확일 때 점수의 SFPC_RHYTHM_FULL(85%)이면 100점.
+   전부 정확일 때 점수의 SFPC_RHYTHM_FULL(75%)이면 100점.
    채보: 마디마다 8칸(8분음표). 1~4 = 그 줄의 노트, a = 1·4 줄 함께, b = 2·3 줄 함께, . = 쉼.
    브라우저는 판정을 차례로 보내고(PGMX…), 콤보와 점수는 서버가 센다. 실시간 게임이라 누른 때까지 따라가 보지는 않는다 — 나올 수 없는 값만 거른다. */
 const SFPC_RHYTHM_BPM = 120;
 const SFPC_RHYTHM_LEAD = 2;        /* 노트 없이 박자만 나오는 앞마디 수 */
-const SFPC_RHYTHM_FULL = 0.85;
+const SFPC_RHYTHM_FULL = 0.75;      /* 뒤쪽이 어려워져 낮췄다 (12/27, 85% → 75%) */
 const SFPC_RHYTHM_CHART = [
   '1...2...', '3...4...', '1...3...', '2...4...',
   '1.2.3...', '4.3.2...', '1.3.2.4.', '1...4...',
   '12..34..', '43..21..', '1.2.3.4.', '1234....',
-  'a...b...', '1.2.a...', '12.34.21', 'a...b.a.'];
+  'a...b...', '1.2.a...', '12.34.21', 'a...b.a.',
+  /* 뒤 여덟 마디(12/27) — 계단 · 트릴 · 동시치기 뒤 단타, 16칸짜리 마디에는 16분음표 연타. 같은 줄을 16분으로 잇달아 치는 것은 넣지 않는다 */
+  '1.2.3432', '1.3.1324', '12..34..1...4...', 'a...12..b...43..',
+  '12a.43b.', '123.4...432.1...', 'a.12....b.43....', '1234....b...a...'];
 /* 채보를 노트 목록으로 — [[ms, 줄(0~3)], …] */
 function sfpc_rhythm_notes(): array {
   static $memo = null; if ($memo !== null) return $memo;
-  $step = 60000 / SFPC_RHYTHM_BPM / 2; $out = [];
-  foreach (SFPC_RHYTHM_CHART as $bi => $bar) for ($k = 0; $k < 8; $k++) {
-    $ch = $bar[$k] ?? '.'; $t = (int)round((($bi + SFPC_RHYTHM_LEAD) * 8 + $k) * $step);
+  $barMs = 240000 / SFPC_RHYTHM_BPM; $out = [];
+  foreach (SFPC_RHYTHM_CHART as $bi => $bar) for ($k = 0, $n = strlen($bar) > 8 ? 16 : 8; $k < $n; $k++) {     /* 마디는 8칸(8분음표) 또는 16칸(16분음표) */
+    $ch = $bar[$k] ?? '.'; $t = (int)round(($bi + SFPC_RHYTHM_LEAD + $k / $n) * $barMs);
     if ($ch >= '1' && $ch <= '4') $out[] = [$t, (int)$ch - 1];
     elseif ($ch === 'a') { $out[] = [$t, 0]; $out[] = [$t, 3]; }
     elseif ($ch === 'b') { $out[] = [$t, 1]; $out[] = [$t, 2]; }

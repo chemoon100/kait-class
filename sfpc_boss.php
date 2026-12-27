@@ -164,7 +164,8 @@ sfpc_css();
     <?php elseif ($game === 'type'): ?>
     <p>낱말을 치고 <kbd>Enter</kbd> 를 누르면 공격! 맞으면 <b>+1점</b>, 오타가 있는 채로 누르면 <b>-1점</b>입니다 (<kbd>←</kbd> 지우개로 고칠 수 있습니다). 연속으로 맞히면 <b>콤보</b>가 쌓이고 <?= SFPC_COMBO_EVERY ?>콤보마다 덤 +1점. <?= SFPC_TYPE_SEC ?>초, 한/영 상태와 상관없이 영어 자판 그대로 치면 됩니다.</p>
     <?php elseif ($game === 'rhythm'): ?>
-    <p>떨어지는 노트가 <b>흰 선</b>에 닿을 때 <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> 를 누르세요. 정확 2점 · 좋음 1점, 노트가 없는데 누르면 -1점입니다. 연속으로 맞히면 <b>콤보</b>가 쌓이고 <?= SFPC_COMBO_EVERY ?>콤보마다 덤 +1점. 약 <?= (int)round(sfpc_rhythm_ms() / 1000) ?>초, 두 번까지 도전.</p>
+    <p>떨어지는 노트가 <b>흰 선</b>에 닿을 때 <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> 를 누르세요. 정확 2점 · 좋음 1점, 노트가 없는데 누르면 -1점입니다(첫 노트가 내려오기 전에는 마음껏 눌러 봐도 됩니다). 뒤로 갈수록 어려워집니다. 연속으로 맞히면 <b>콤보</b>가 쌓이고 <?= SFPC_COMBO_EVERY ?>콤보마다 덤 +1점. 약 <?= (int)round(sfpc_rhythm_ms() / 1000) ?>초, 두 번까지 도전.</p>
+    <p class="small muted">블루투스 이어폰은 소리가 늦게 들려 박자가 어긋날 수 있습니다. 스피커나 줄 이어폰을 권합니다.</p>
     <?php elseif ($game === 'catch'): ?>
     <p>← → 로 움직여 떨어지는 숫자를 받으세요. <b>누르고 있을수록 빨라지고, 떼면 미끄러지다 멈춥니다.</b> 받은 숫자만큼 점수가 오릅니다. <b>폭탄</b>을 <?= SFPC_CATCH_LIVES ?>번 받으면 끝납니다. <?= SFPC_CATCH_SEC ?>초, 두 번까지 도전.</p>
     <?php elseif ($game === 'cards'): ?>

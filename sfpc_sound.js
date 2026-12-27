@@ -8,7 +8,8 @@
      SfpcSound.stop()                                  배경 음악 끄기
      SfpcSound.sfx(name, a)                            효과음
      SfpcSound.beat(bpm, bars, lead)                   리듬 게임의 반주 (한 번만, 지금부터). 시작 시각(ms, performance.now 기준)을 돌려준다
-     SfpcSound.note(midi, dur)                         음 하나 (리듬 게임에서 맞힌 노트)
+     SfpcSound.beatClock(nowMs)                        반주가 시작된 뒤 흐른 시간(ms, 귀에 들리는 때 기준). 소리를 못 쓰면 null
+     SfpcSound.note(midi, dur)                         음 하나 (리듬 게임에서 글쇠를 누를 때)
      SfpcSound.bind(button)                            음소거 단추로 쓴다
    음소거는 브라우저에 기억해 지도 · 보스 화면이 함께 쓴다.
    ═══════════════════════════════════════════════ */
@@ -158,13 +159,31 @@
   function note(m, dur) { if (muted || !ready()) return; try { tone('p25', hz(m), ac.currentTime + 0.001, dur || 0.16, 0.5, fx); tone('tri', hz(m - 12), ac.currentTime + 0.001, dur || 0.16, 0.35, fx); } catch (e) {} }
 
   /* 리듬 게임의 반주 — 북과 베이스를 처음부터 끝까지 한 번에 걸어 둔다. 게임 시계(performance.now)와 같은 순간에 시작한다 */
-  var beatBus = null;
-  function beatStop() { if (beatBus) { try { beatBus.disconnect(); } catch (e) {} beatBus = null; } }
+  var beatBus = null, beatT0 = null;
+  function beatStop() { if (beatBus) { try { beatBus.disconnect(); } catch (e) {} beatBus = null; } beatT0 = null; }
+  /* 반주가 시작된 뒤 흐른 시간(ms) — "귀에 들리는" 때를 기준으로 한다. nowMs 는 performance.now 와 같은 시계의 시각(글쇠 사건의 timeStamp 도 된다).
+     게임이 화면 시계로 노트를 그리면 스피커가 소리를 내기까지의 지연만큼 어긋난다 → 소리 시계에서 그 지연을 빼서 준다. 소리를 쓸 수 없으면 null. */
+  function beatClock(nowMs) {
+    if (beatT0 === null || !ready()) return null;
+    var lat = 0, ct = ac.currentTime, heard;
+    try { lat = (typeof ac.outputLatency === 'number' && ac.outputLatency > 0 ? ac.outputLatency : 0) + (typeof ac.baseLatency === 'number' ? ac.baseLatency : 0); } catch (e) {}
+    if (!(lat >= 0 && lat < 0.5)) lat = 0;
+    heard = ct - lat;
+    try {                                    /* 지금 스피커로 나가고 있는 자리를 화면 시계와 짝지어 알려 준다 — 프레임 사이도 매끄럽다 */
+      var s = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null;
+      if (s && s.contextTime > 0 && s.performanceTime > 0 && typeof nowMs === 'number') {
+        var h2 = s.contextTime + (nowMs - s.performanceTime) / 1000;
+        if (Math.abs(h2 - heard) < 0.25) heard = h2;
+      }
+    } catch (e) {}
+    return (heard - beatT0) * 1000;
+  }
   function beat(bpm, bars, lead) {
     var startMs = performance.now() + 120; beatStop();
     if (!ready()) return startMs;
     var out = ac.createGain(); out.gain.value = 0.9; out.connect(music); beatBus = out;
     var t0 = ac.currentTime + 0.12, e8 = 60 / bpm / 2, prog = [CH.C, CH.Am, CH.F, CH.G];
+    beatT0 = t0;
     for (var b = 0; b < bars; b++) for (var k = 0; k < 8; k++) {
       var t = t0 + (b * 8 + k) * e8, c = prog[b % 4];
       if (b < lead) { if (k % 2 === 0) { tone('p25', k === 0 ? 1320 : 880, t, 0.06, 0.4, out); } continue; }     /* 앞마디: 박자만 */
@@ -204,7 +223,7 @@
   window.SfpcSound = {
     bgm: function (name, opt) { if (!SONGS[name]) return; opt = opt || {}; want = { name: name, tempo: opt.tempo || 0, shift: opt.shift || 0 }; startBgm(); },
     stop: function () { want = null; stopBgm(); },
-    sfx: sfx, note: note, beat: beat, beatStop: beatStop, bind: bind,
+    sfx: sfx, note: note, beat: beat, beatStop: beatStop, beatClock: beatClock, bind: bind,
     mute: setMuted, isMuted: function () { return muted; }, ready: ready,
     _songs: SONGS, _seq: seq
   };
