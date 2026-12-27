@@ -15,6 +15,12 @@
   var btn = document.getElementById('arBtn'), again = document.getElementById('arAgain'), msg = document.getElementById('arMsg'), skip = document.getElementById('arSkip');
   var holder = document.createElement('div'); holder.innerHTML = C.csrf; var tokIn = holder.querySelector('input');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* 화면 전체가 하얗게 팡! — 타자 게임에서 콤보 덤을 얻을 때 (12/27). "동작 줄이기"를 켠 기기에서는 옅고 짧게 */
+  var flashEl = null;
+  function whiteFlash() {
+    if (!flashEl) { flashEl = document.createElement('div'); flashEl.id = 'gmFlash'; flashEl.setAttribute('aria-hidden', 'true'); flashEl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:180'; document.body.appendChild(flashEl); }
+    if (flashEl.animate) flashEl.animate([{ opacity: still ? 0.3 : 0.85 }, { opacity: 0 }], { duration: still ? 180 : 420, easing: 'ease-out' });
+  }
   var state = 'idle', DONE = C.done, LEFT = C.left, NEXT = C.next, id = 0, tk = 0, hit = 0, down = false, cdAt = 0, G = null, idleAt = -1e9, lastNow = 0, cdShown = 0;
   var SND = window.SfpcSound || { sfx: function () {}, note: function () {}, bgm: function () {}, stop: function () {}, beat: function () { return performance.now() + 120; }, beatStop: function () {} };
   function sfx(n, a) { SND.sfx(n, a); }
@@ -233,7 +239,7 @@
         if (this.buf === w) {
           this.ok++; this.combo++; this.best = Math.max(this.best, this.combo); this.seq += '1'; this.green = 1; this.shake = 1; hit = 1; this.cpop = 1;
           sfx('ok', this.combo); burst(760, 330, 16, '#FAC775', 320); this.floats.push({ t: '+1', x: 400, y: 330, l: 1, c: '#5DCAA5' });
-          if (this.combo % this.every === 0) { this.bonus++; sfx('combo'); burst(500, 360, 22, '#5DCAA5', 380); this.floats.push({ t: '콤보 덤 +1', x: 500, y: 306, l: 1.4, c: '#FAC775' }); }
+          if (this.combo % this.every === 0) { this.bonus++; sfx('combo'); whiteFlash(); burst(500, 360, 22, '#5DCAA5', 380); this.floats.push({ t: '콤보 덤 +1', x: 500, y: 306, l: 1.4, c: '#FAC775' }); }
         } else {
           this.bad++; this.combo = 0; this.seq += '0'; this.red = 1; this.shake = 1; sfx('bad'); this.floats.push({ t: '오타 -1', x: 400, y: 330, l: 1.2, c: '#F09595' });
         }

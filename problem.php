@@ -294,7 +294,7 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
                 ?><span id="navBtns"><?= sfpc_study_nav($u, $sfIdx) ?></span><?php endif;
                 if ($sfMini !== ''): ?><button type="button" class="btn sm sfpc-mini-btn" id="miniBtn" aria-controls="sfMini" aria-expanded="false" title="지금 어디인지 봅니다">지도</button><?php endif; ?></span>
               <button class="btn" id="runToggle" type="button" aria-expanded="false" aria-controls="runBox">실행하기</button>
-              <span class="small muted runhint" id="runHint" hidden>채점이 아니며, 맞았는지 알려주지 않습니다.</span>
+              <span class="small muted runhint" id="runHint" hidden<?= $samples ? ' data-s="예시만 확인합니다. 채점은 더 많은 경우로 합니다." data-c="채점이 아니며, 맞았는지 알려주지 않습니다."' : '' ?>>채점이 아니며, 맞았는지 알려주지 않습니다.</span>
               <span class="small warnmsg" id="pasteMsg"></span>
             </div>
           </div>
@@ -305,6 +305,15 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
                처음 [실행하기]를 누르면 첫 번째 입력 예시를 채워 곧바로 실행하고,
                그 뒤로는 버튼이 [실행]으로 바뀌어 누를 때마다 실행만 한다 (닫히지 않음).
                [입력] [출력] 상자를 나란히 두어 코드와 결과가 한 화면에 들어오게 한다. -->
+          <?php if ($samples): /* [SFPC] 예시 한 번에 실행 (12/27) — 공개된 예시를 모두 돌려 기대 출력과 견준다. 채점이 아니다 */ ?>
+          <div class="runtabs" id="runTabs" hidden role="tablist" aria-label="실행 방법"
+               data-samples="<?= h(json_encode(array_map(fn($x) => ['in' => (string)$x['input'], 'out' => (string)$x['expected']], array_slice($samples, 0, 5)), JSON_UNESCAPED_UNICODE)) ?>">
+            <button type="button" class="rt on" role="tab" data-mode="s" aria-selected="true">예시로 확인</button>
+            <button type="button" class="rt" role="tab" data-mode="c" aria-selected="false">직접 입력</button>
+            <span class="small muted" id="runSum" aria-live="polite"></span>
+          </div>
+          <div class="runsamples" id="runSamples" hidden></div>
+          <?php endif; ?>
           <div class="runbox" id="runBox" hidden
                data-sample="<?= h($samples ? (string)$samples[0]['input'] : '') ?>">
             <div class="iobox">
@@ -427,24 +436,41 @@ window.refreshMySubs = function () {
 })();
 </script>
 <?php endif; ?>
-<?php if ($sfPart > 0 && ($sfAdmin || trim(implode('', $sfGuides)) !== '')): /* [SFPC] 문법 설명 창 — 파트마다 Python · C/C++. 관리자 권한 계정은 이 창에서 바로 고친다 (12/23) */ ?>
+<?php
+/* [SFPC] 문법 설명 창 — 파트마다 Python · C/C++. 관리자 권한 계정은 이 창에서 바로 고친다 (12/23)
+   (12/27) 지나온 파트의 설명도 탭으로 다시 볼 수 있다. 팀 계정은 지금 파트까지만, 관리자 권한 계정은 모든 파트. */
+$sfGAll = [];
+if ($sfPart > 0) {
+  $sfGMax = $sfAdmin ? sfpc_boss_count() + 1 : $sfPart;
+  for ($gp = 1; $gp <= max($sfPart, $sfGMax); $gp++) {
+    $gg = $gp === $sfPart ? $sfGuides : sfpc_guides($gp); $gr = sfpc_part_range($gp);
+    if ($gr[0] > $gr[1]) continue;
+    if ($sfAdmin || $gp === $sfPart || trim(implode('', $gg)) !== '') $sfGAll[$gp] = ['g' => $gg, 'r' => $gr];
+  }
+}
+if ($sfPart > 0 && ($sfAdmin || array_filter($sfGAll, fn($x) => trim(implode('', $x['g'])) !== ''))): ?>
 <div class="sfpc-guide-modal" id="sfGuide" hidden role="dialog" aria-modal="true" aria-labelledby="sfGuideT" data-part="<?= (int)$sfPart ?>">
   <div class="in">
     <div class="hd">
       <h2 id="sfGuideT">문법 설명</h2>
-      <span class="sub">WORLD <?= (int)$sfPart ?> · <?= (int)$sfRange[0] ?>~<?= (int)$sfRange[1] ?>번</span>
+      <span class="sub" id="sfGuideSub">WORLD <?= (int)$sfPart ?> · <?= (int)$sfRange[0] ?>~<?= (int)$sfRange[1] ?>번</span>
       <span class="tabs" role="tablist">
         <?php foreach (SFPC_GUIDE_LANGS as $gk => $gl): ?>
-          <button type="button" role="tab" class="tab" data-lang="<?= h($gk) ?>"<?= (trim($sfGuides[$gk]) === '' && !$sfAdmin) ? ' hidden' : '' ?>><?= h($gl) ?></button>
+          <button type="button" role="tab" class="tab" data-lang="<?= h($gk) ?>"><?= h($gl) ?></button>
         <?php endforeach; ?>
       </span>
       <span class="grow"></span>
       <?php if ($sfAdmin): ?><button type="button" class="btn sm" id="sfGuideEdit">수정</button><?php endif; ?>
       <button type="button" class="x" id="sfGuideX" aria-label="닫기">×</button>
     </div>
-    <?php foreach (SFPC_GUIDE_LANGS as $gk => $gl): ?>
-      <div class="body md" data-lang="<?= h($gk) ?>" hidden><?= trim($sfGuides[$gk]) === '' ? '<p class="none">아직 설명이 없습니다.</p>' : md($sfGuides[$gk]) ?></div>
-    <?php endforeach; ?>
+    <div class="parts" role="tablist" aria-label="파트"<?= count($sfGAll) < 2 ? ' hidden' : '' ?>>
+      <?php foreach ($sfGAll as $gp => $gx): ?>
+        <button type="button" role="tab" class="pt<?= $gp === $sfPart ? ' now' : '' ?>" data-part="<?= (int)$gp ?>" data-range="<?= (int)$gx['r'][0] ?>~<?= (int)$gx['r'][1] ?>">WORLD <?= (int)$gp ?></button>
+      <?php endforeach; ?>
+    </div>
+    <?php foreach ($sfGAll as $gp => $gx): foreach (SFPC_GUIDE_LANGS as $gk => $gl): ?>
+      <div class="body md" data-part="<?= (int)$gp ?>" data-lang="<?= h($gk) ?>"<?= trim($gx['g'][$gk]) === '' ? ' data-empty="1"' : '' ?> hidden><?= trim($gx['g'][$gk]) === '' ? '<p class="none">아직 설명이 없습니다.</p>' : md($gx['g'][$gk]) ?></div>
+    <?php endforeach; endforeach; ?>
     <?php if ($sfAdmin): ?>
       <div class="edit" id="sfGuideForm" hidden>
         <textarea id="sfGuideSrc" class="code" rows="16" spellcheck="false" placeholder="마크다운으로 씁니다. 코드는 ``` 세 개로 감쌉니다."></textarea>
@@ -453,7 +479,7 @@ window.refreshMySubs = function () {
           <button type="button" class="btn" id="sfGuideCancel">취소</button>
           <span class="small muted" id="sfGuideMsg" aria-live="polite"></span>
         </div>
-        <p class="small muted">이 설명은 WORLD <?= (int)$sfPart ?>(<?= (int)$sfRange[0] ?>~<?= (int)$sfRange[1] ?>번)의 모든 문제에서 같은 단추로 열립니다. 비워서 저장하면 학생에게는 단추가 보이지 않습니다.</p>
+        <p class="small muted">이 설명은 <b id="sfGuideWhere"></b>의 모든 문제에서 같은 단추로 열립니다. 비워서 저장하면 학생에게는 보이지 않습니다.</p>
       </div>
     <?php endif; ?>
   </div>
@@ -461,39 +487,50 @@ window.refreshMySubs = function () {
 <script>
 (function () {
   var m = document.getElementById('sfGuide'); if (!m) return;
-  var SRC = <?= $sfAdmin ? json_encode($sfGuides, JSON_UNESCAPED_UNICODE) : 'null' ?>, PART = <?= (int)$sfPart ?>, lang = '', last = null;
-  var tabs = m.querySelectorAll('.tab'), bodies = m.querySelectorAll('.body'), form = document.getElementById('sfGuideForm'), src = document.getElementById('sfGuideSrc'),
-      editBtn = document.getElementById('sfGuideEdit'), msg = document.getElementById('sfGuideMsg');
+  var SRC = <?= $sfAdmin ? json_encode(array_map(fn($x) => $x['g'], $sfGAll), JSON_UNESCAPED_UNICODE) : 'null' ?>, PART0 = <?= (int)$sfPart ?>, part = PART0, lang = '', last = null;
+  var tabs = m.querySelectorAll('.tab'), pts = m.querySelectorAll('.pt'), bodies = m.querySelectorAll('.body'), form = document.getElementById('sfGuideForm'), src = document.getElementById('sfGuideSrc'),
+      editBtn = document.getElementById('sfGuideEdit'), msg = document.getElementById('sfGuideMsg'), sub = document.getElementById('sfGuideSub'), where = document.getElementById('sfGuideWhere');
   function editing() { return !!form && !form.hidden; }
-  function pick(l) {
+  function bodyOf(p, l) { return m.querySelector('.body[data-part="' + p + '"][data-lang="' + l + '"]'); }
+  function has(p, l) { var b = bodyOf(p, l); return !!b && !b.hasAttribute('data-empty'); }
+  function cur() { return SRC && SRC[part] ? (SRC[part][lang] || '') : ''; }
+  function dirty() { return editing() && src.value !== cur(); }
+  function pick(p, l) {
+    part = p;
+    if (!form && !has(p, l)) tabs.forEach(function (t) { if (has(p, t.dataset.lang)) l = t.dataset.lang; });      /* 그 언어의 설명이 없으면 있는 쪽으로 */
     lang = l;
-    tabs.forEach(function (t) { var on = t.dataset.lang === l; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    bodies.forEach(function (b) { b.hidden = editing() || b.dataset.lang !== l; });
-    if (editing()) src.value = SRC[l] || '';
+    tabs.forEach(function (t) { var on = t.dataset.lang === l; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); t.hidden = !form && !has(p, t.dataset.lang); });
+    pts.forEach(function (t) { var on = parseInt(t.dataset.part, 10) === p; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) { sub.textContent = 'WORLD ' + p + ' · ' + t.dataset.range + '번'; if (where) where.textContent = 'WORLD ' + p + '(' + t.dataset.range + '번)'; } });
+    bodies.forEach(function (b) { b.hidden = editing() || b.dataset.lang !== l || parseInt(b.dataset.part, 10) !== p; if (!b.hidden) b.scrollTop = 0; });
+    if (editing()) src.value = cur();
   }
-  function stopEdit() { if (!form) return; form.hidden = true; editBtn.hidden = false; msg.textContent = ''; pick(lang); }
-  function open(l, from) { last = from || null; m.hidden = false; document.documentElement.classList.add('sfpc-guide-open'); if (form) stopEdit(); pick(l); m.querySelector('.x').focus(); }
-  function close() { if (editing() && src.value !== (SRC[lang] || '') && !confirm('고친 내용을 저장하지 않고 닫을까요?')) return; if (form) stopEdit(); m.hidden = true; document.documentElement.classList.remove('sfpc-guide-open'); if (last) last.focus(); }
+  function stopEdit() { if (!form) return; form.hidden = true; editBtn.hidden = false; msg.textContent = ''; pick(part, lang); }
+  function open(l, from) { last = from || null; m.hidden = false; document.documentElement.classList.add('sfpc-guide-open'); if (form) stopEdit(); pick(PART0, l); m.querySelector('.x').focus(); }
+  function close() { if (dirty() && !confirm('고친 내용을 저장하지 않고 닫을까요?')) return; if (form) stopEdit(); m.hidden = true; document.documentElement.classList.remove('sfpc-guide-open'); if (last) last.focus(); }
   document.querySelectorAll('.sfpc-guide-btn').forEach(function (b) { b.addEventListener('click', function () { open(b.dataset.lang, b); }); });
   tabs.forEach(function (t) { t.addEventListener('click', function () {
-    if (editing() && src.value !== (SRC[lang] || '') && !confirm('고친 내용을 저장하지 않고 다른 언어로 넘어갈까요?')) return;
-    pick(t.dataset.lang); }); });
+    if (dirty() && !confirm('고친 내용을 저장하지 않고 다른 언어로 넘어갈까요?')) return;
+    pick(part, t.dataset.lang); }); });
+  pts.forEach(function (t) { t.addEventListener('click', function () {
+    if (dirty() && !confirm('고친 내용을 저장하지 않고 다른 파트로 넘어갈까요?')) return;
+    pick(parseInt(t.dataset.part, 10), lang); }); });
   document.getElementById('sfGuideX').addEventListener('click', close);
   m.addEventListener('mousedown', function (e) { if (e.target === m && !editing()) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) { e.stopPropagation(); close(); } }, true);
   if (!form) return;
-  editBtn.addEventListener('click', function () { form.hidden = false; editBtn.hidden = true; pick(lang); src.focus(); });
+  editBtn.addEventListener('click', function () { form.hidden = false; editBtn.hidden = true; pick(part, lang); src.focus(); });
   document.getElementById('sfGuideCancel').addEventListener('click', stopEdit);
   document.getElementById('sfGuideSave').addEventListener('click', function () {
-    var l = lang, text = src.value, save = this; save.disabled = true; msg.textContent = '저장하는 중…';
-    fetch(window.API + '?action=sfpc_guide_save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ part: PART, lang: l, body: text }) })
+    var l = lang, p = part, text = src.value, save = this; save.disabled = true; msg.textContent = '저장하는 중…';
+    fetch(window.API + '?action=sfpc_guide_save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ part: p, lang: l, body: text }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         save.disabled = false;
         if (!j.ok) { msg.textContent = j.error || '저장하지 못했습니다.'; return; }
-        SRC[l] = j.empty ? '' : text;
-        m.querySelector('.body[data-lang="' + l + '"]').innerHTML = j.empty ? '<p class="none">아직 설명이 없습니다.</p>' : j.html;
-        var ob = document.querySelector('.sfpc-guide-btn[data-lang="' + l + '"]'); if (ob) ob.classList.toggle('empty', !!j.empty);
+        if (!SRC[p]) SRC[p] = {};
+        SRC[p][l] = j.empty ? '' : text;
+        var b = bodyOf(p, l); b.innerHTML = j.empty ? '<p class="none">아직 설명이 없습니다.</p>' : j.html; if (j.empty) b.setAttribute('data-empty', '1'); else b.removeAttribute('data-empty');
+        if (p === PART0) { var ob = document.querySelector('.sfpc-guide-btn[data-lang="' + l + '"]'); if (ob) ob.classList.toggle('empty', !!j.empty); }
         stopEdit();
       })
       .catch(function () { save.disabled = false; msg.textContent = '저장하지 못했습니다. 다시 눌러 주세요.'; });

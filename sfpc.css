@@ -1019,3 +1019,50 @@ html.sfpc-guide-open{overflow:hidden}
 .sfpc-mini .lg{display:flex; align-items:center; gap:5px; margin-top:8px; padding-top:7px; border-top:1px solid #3C3489; color:#AFA9EC; font-size:11px}
 .sfpc-mini .lg .c{width:12px; height:12px; outline-offset:0; margin-left:6px}
 .sfpc-mini .lg .c:first-child{margin-left:0}
+
+/* ── 예시 한 번에 실행 (12/27) ── */
+.runtabs{margin-top:10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.runtabs[hidden], .runsamples[hidden]{display:none}
+.runtabs .rt{border:1px solid var(--line); background:#fff; color:var(--ink-2); border-radius:999px; padding:4px 13px; font-size:13px; font-weight:700; cursor:pointer}
+.runtabs .rt.on{background:var(--b600); border-color:var(--b600); color:#fff}
+.runtabs #runSum{margin-left:6px}
+.okmsg{color:var(--ok); font-weight:700}
+.runsamples{margin-top:10px; display:flex; flex-direction:column; gap:10px}
+.rs{border:1px solid var(--line); border-left:5px solid var(--b300); border-radius:8px; padding:9px 11px; background:#fff}
+.rs.ok{border-left-color:var(--ok)} .rs.bad, .rs.err{border-left-color:var(--bad)}
+.rsh{display:flex; align-items:center; gap:10px; margin-bottom:7px; font-size:13.5px}
+.rsv{font-weight:800} .rs.ok .rsv{color:var(--ok)} .rs.bad .rsv, .rs.err .rsv{color:var(--bad)} .rs.wait .rsv{color:var(--b500)}
+.rsm{margin-left:auto; font:12px var(--mono); color:var(--ink-3)}
+.rsg{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+@media(max-width:700px){ .rsg{grid-template-columns:1fr} }
+.rsg .cap{display:block; font-size:12px; font-weight:600; color:var(--b600); margin-bottom:3px}
+.rsg .runout{min-height:44px; max-height:220px}
+.rsg .runout .ln{display:block; min-height:1.55em}
+.rsg .runout .ln.dl{background:#FDE8E7; box-shadow:inset 3px 0 0 var(--bad); margin:0 -12px; padding:0 12px}
+.rsn{margin-top:7px; font-size:13px; color:var(--bad); font-weight:600; white-space:pre-wrap}
+.rsn[hidden]{display:none}
+.rsn.err{font:12.5px/1.5 var(--mono); font-weight:400; background:var(--bad-soft); border-radius:6px; padding:7px 9px; max-height:160px; overflow:auto}
+/* ── 편집기 손질 (12/27): 들여쓰기 안내선 · 같은 이름 · 오류 난 줄 ── */
+.cm-indent-guide{box-shadow:inset 1px 0 0 rgba(120,110,190,.30)}
+.cm-samename{background:rgba(250,199,117,.42); border-radius:2px}
+.CodeMirror .cm-errline{background:rgba(226,75,74,.16)}
+.CodeMirror .cm-errgut{background:#E24B4A} .CodeMirror .cm-errgut .CodeMirror-linenumber{color:#fff}
+/* ── 글씨 크기 (12/27): 꾸미기 창에서 고른 배율. 문제 글 · 예시 · 문법 설명 · 실행 결과가 함께 커진다 ── */
+.md{font-size:calc(15px * var(--ptxt, 1))} .md pre code{font-size:calc(13px * var(--ptxt, 1))} .md table{font-size:calc(14px * var(--ptxt, 1))}
+.sample pre, .runout{font-size:calc(13px * var(--ptxt, 1))}
+.sfpc-guide-modal .body{font-size:calc(15px * var(--ptxt, 1))}
+/* ── 문법 설명 창 손질 (12/27): 파트 탭 · 읽기 좋은 본문 ── */
+.sfpc-guide-modal .parts{display:flex; gap:4px; flex-wrap:wrap; padding:8px 18px 0}
+.sfpc-guide-modal .parts[hidden]{display:none}
+.sfpc-guide-modal .parts .pt{border:0; border-bottom:3px solid transparent; background:transparent; color:#6E66A8; padding:6px 10px 7px; font-size:13px; font-weight:700; cursor:pointer}
+.sfpc-guide-modal .parts .pt.on{color:#3C3489; border-bottom-color:#534AB7}
+.sfpc-guide-modal .parts .pt.now::after{content:" · 지금"; font-weight:500; color:#8C86BF}
+.sfpc-guide-modal .body h1{font-size:1.3em; margin:0 0 .6em; padding-bottom:.4em; border-bottom:2px solid #E4E1F5}
+.sfpc-guide-modal .body h2{font-size:1.12em; margin:1.7em 0 .5em; padding-left:10px; border-left:4px solid #7F77DD}
+.sfpc-guide-modal .body h3{font-size:1em; margin:1.3em 0 .4em; color:#3C3489}
+.sfpc-guide-modal .body pre{background:#F7F6FD; border:1px solid #DDD9F5; border-radius:8px; padding:10px 13px; overflow:auto}
+.sfpc-guide-modal .body pre code{font-family:var(--mono); line-height:1.6; white-space:pre}
+.sfpc-guide-modal .body code{font-family:var(--mono)}
+.sfpc-guide-modal .body table{width:auto; max-width:100%}
+.sfpc-guide-modal .body th{background:#F3F1FF; text-align:left}
+.sfpc-guide-modal .body p > strong:only-child{display:inline-block; font-size:.86em; color:#534AB7; letter-spacing:.02em}

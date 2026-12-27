@@ -249,6 +249,100 @@ async function apiThenReload(action, data, confirmMsg){
     var selT = 0;
     ed.on('cursorActivity', function () { if (!ed.somethingSelected()) return; clearTimeout(selT); selT = setTimeout(function () { Clip.remember(edPicked(false)); }, 200); });
     ed.on('dragstart', function () { Clip.remember(edPicked(false)); });
+
+    /* ── [SFPC] 편집기 손질 (12/27) ─────────────────────────────
+       · Backspace: 줄 맨 앞 들여쓰기 안에서는 한 번에 한 단계(4칸)씩 지운다.
+       · 따옴표: 문자열 안에서 치는 따옴표는 닫는 것 하나만 넣는다 ("합계: 뒤에서 " 를 치면 "" 가 되던 것).
+       · Ctrl+/ 주석 켜고 끄기, Alt+↑↓ 줄 옮기기.
+       · 들여쓰기 안내선, 고른 이름과 같은 이름 강조, 실행 오류가 난 줄 표시(markErr). */
+    var IND = 4;
+    function leadOnly(cm) { var c = cm.getCursor(); return !cm.somethingSelected() && c.ch > 0 && /^ +$/.test(cm.getLine(c.line).slice(0, c.ch)); }
+    function quoteKey(q) {
+      return function (cm) {
+        if (cm.somethingSelected() || cm.getOption('readOnly')) return CodeMirror.Pass;
+        var c = cm.getCursor(), line = cm.getLine(c.line);
+        if (line.charAt(c.ch) === q) return CodeMirror.Pass;                       /* 바로 뒤가 같은 따옴표면 넘어가기(원래 동작) */
+        var tok = cm.getTokenAt(c), isStr = /\bstring\b/.test(tok.type || '');
+        if (!isStr) return CodeMirror.Pass;
+        var body = tok.string.replace(/^[A-Za-z]{1,2}(?=['"])/, ''), open = body.charAt(0);
+        var closed = body.length >= 2 && body.charAt(body.length - 1) === open && body.charAt(body.length - 2) !== '\\';
+        if (c.ch < tok.end || !closed) { cm.replaceSelection(q); return; }          /* 문자열 안, 또는 아직 닫히지 않은 문자열의 끝 → 하나만 */
+        return CodeMirror.Pass;
+      };
+    }
+    function cmtMark() { return /^(py|python)/.test(String(langSel.value)) ? '#' : '//'; }
+    function toggleComment(cm) {
+      var mk = cmtMark(), from = cm.getCursor('from').line, to = cm.getCursor('to'), end = to.line - (to.ch === 0 && to.line > from ? 1 : 0), i, all = true, any = false;
+      var re = new RegExp('^(\\s*)' + mk.replace(/\//g, '\\/') + ' ?');
+      for (i = from; i <= end; i++) { var l = cm.getLine(i); if (l.trim() === '') continue; any = true; if (!re.test(l)) all = false; }
+      if (!any) return;
+      cm.operation(function () {
+        var min = 1e9; for (i = from; i <= end; i++) { var t = cm.getLine(i); if (t.trim() !== '') min = Math.min(min, t.match(/^\s*/)[0].length); }
+        for (i = from; i <= end; i++) {
+          var l2 = cm.getLine(i); if (l2.trim() === '') continue;
+          if (all) { var m = re.exec(l2); cm.replaceRange('', { line: i, ch: m[1].length }, { line: i, ch: m[0].length }); }
+          else cm.replaceRange(mk + ' ', { line: i, ch: min });
+        }
+      });
+    }
+    function moveLines(cm, dir) {
+      var a = cm.getCursor('anchor'), h = cm.getCursor('head'), from = Math.min(a.line, h.line), to = Math.max(a.line, h.line);
+      if ((a.line > h.line ? a : h).ch === 0 && to > from) to--;
+      if ((dir < 0 && from === 0) || (dir > 0 && to === cm.lastLine())) return;
+      cm.operation(function () {
+        if (dir < 0) { var up = cm.getLine(from - 1); cm.replaceRange('', { line: from - 1, ch: 0 }, { line: from, ch: 0 }); cm.replaceRange('\n' + up, { line: to - 1, ch: cm.getLine(to - 1).length }); }
+        else { var dn = cm.getLine(to + 1); cm.replaceRange('', { line: to, ch: cm.getLine(to).length }, { line: to + 1, ch: dn.length }); cm.replaceRange(dn + '\n', { line: from, ch: 0 }); }
+        cm.setSelection({ line: a.line + dir, ch: a.ch }, { line: h.line + dir, ch: h.ch });
+      });
+    }
+    var km = {
+      Backspace: function (cm) {
+        if (!leadOnly(cm)) return CodeMirror.Pass;
+        var c = cm.getCursor(), back = ((c.ch - 1) % IND) + 1;
+        cm.replaceRange('', { line: c.line, ch: c.ch - back }, c);
+      },
+      'Ctrl-/': toggleComment, 'Cmd-/': toggleComment,
+      'Alt-Up': function (cm) { moveLines(cm, -1); }, 'Alt-Down': function (cm) { moveLines(cm, 1); }
+    };
+    km["'\"'"] = quoteKey('"'); km["'''"] = quoteKey("'");
+    ed.addKeyMap(km);
+    /* 들여쓰기 안내선 — 줄 맨 앞의 공백 4칸마다 */
+    ed.addOverlay({ token: function (st) {
+      var lv = st.pos / IND;      /* 이웃한 칸이 한 덩어리로 합쳐지지 않게 번갈아 다른 이름을 준다 */
+      if (st.string.slice(0, st.pos).trim() === '' && st.pos % IND === 0 && st.match('    ')) return 'indent-guide ig' + (lv % 2);
+      st.skipToEnd(); return null;
+    } });
+    /* 같은 이름 강조 — 이름 하나를 골랐을 때(두 번 누르기 등) */
+    var sameOv = null, sameT = 0;
+    ed.on('cursorActivity', function () {
+      clearTimeout(sameT);
+      sameT = setTimeout(function () {
+        var w = ed.somethingSelected() && ed.listSelections().length === 1 ? ed.getSelection() : '';
+        if (sameOv) { ed.removeOverlay(sameOv); sameOv = null; }
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,40}$/.test(w)) return;
+        var re = new RegExp('^' + w + '(?![A-Za-z0-9_])');
+        sameOv = { token: function (st) {
+          if ((st.pos === 0 || !/[A-Za-z0-9_]/.test(st.string.charAt(st.pos - 1))) && st.match(re)) return 'samename';
+          st.next(); return null;
+        } };
+        ed.addOverlay(sameOv);
+      }, 120);
+    });
+    ed.on('change', function () { markErr(''); });
+  }
+
+  /* 실행 오류 글에서 줄 번호를 찾아 그 줄을 빨갛게 표시한다. 빈 글이면 지운다. (Python: line N · C/C++: 파일:N:열: error) */
+  var errLines = [];
+  function markErr(text) {
+    if (!ed) return;
+    errLines.forEach(function (h) { ed.removeLineClass(h, 'background', 'cm-errline'); ed.removeLineClass(h, 'gutter', 'cm-errgut'); }); errLines = [];
+    if (!text) return;
+    var n = 0, m, re1 = /File "[^"]*", line (\d+)/g, last = null;
+    while ((m = re1.exec(text))) last = m;
+    if (last) n = parseInt(last[1], 10);
+    else { m = /(?:^|[\s\/])[\w.\-]+\.(?:c|cc|cpp|cxx):(\d+):\d+: (?:fatal )?error/m.exec(text); if (m) n = parseInt(m[1], 10); }
+    if (!(n >= 1 && n <= ed.lineCount())) return;
+    var h = ed.getLineHandle(n - 1); ed.addLineClass(h, 'background', 'cm-errline'); ed.addLineClass(h, 'gutter', 'cm-errgut'); errLines.push(h);
   }
 
   /* textarea 에 거는 이벤트. 편집기가 있든 없든 건다.
@@ -335,6 +429,7 @@ async function apiThenReload(action, data, confirmMsg){
       fitEditor();   /* 글자 크기가 바뀌면 한 줄 높이도 바뀐다 */
       try { localStorage.setItem('edFontSize', String(size)); } catch (e) {}
     }
+    window.SfpcEdFont = { get: function () { return size; }, set: function (v) { size = parseFloat(v) || 13.5; apply(); return size; } };   /* [SFPC] 꾸미기 창의 글씨 크기 */
     document.getElementById('fsUp').addEventListener('click', function () { size += 1; apply(); });
     document.getElementById('fsDown').addEventListener('click', function () { size -= 1; apply(); });
     apply();
@@ -699,6 +794,7 @@ async function apiThenReload(action, data, confirmMsg){
       if (j.stderr && j.stderr.trim() !== '')   errs.push(j.stderr.replace(/\s+$/, ''));
       if (j.message && j.message.trim() !== '') errs.push(j.message.trim());
       if (errs.length) { rerrPre.textContent = errs.join('\n\n'); rerr.hidden = false; }
+      markErr(errs.join('\n'));
     }
 
     function poll(id, tries, my) {
@@ -720,7 +816,7 @@ async function apiThenReload(action, data, confirmMsg){
 
     function run() {
       var my = ++seq;
-      clearOut();
+      clearOut(); markErr('');
       hideResult();
       if (getCode().trim() === '') { fail('코드를 입력하세요.'); return; }
       rbtn.disabled = true;
@@ -742,18 +838,102 @@ async function apiThenReload(action, data, confirmMsg){
         .catch(function () { if (my === seq) fail('실행을 시작하지 못했습니다.'); });
     }
 
+    /* [SFPC] 예시 한 번에 실행 (12/27) — 공개된 예시를 모두 돌려 기대 출력과 견준다.
+       예시가 있는 문제는 [실행하기]가 먼저 이것을 한다. "직접 입력" 탭으로 가면 예전처럼 내가 정한 입력으로 돌린다. */
+    var rtabs = document.getElementById('runTabs'), rsbox = document.getElementById('runSamples'), rsum = document.getElementById('runSum');
+    var SAMPLES = []; try { SAMPLES = rtabs ? JSON.parse(rtabs.getAttribute('data-samples') || '[]') : []; } catch (e) { SAMPLES = []; }
+    var mode = SAMPLES.length ? 's' : 'c', opened = false;
+    function norm(t) { return String(t == null ? '' : t).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).join('\n').replace(/\n+$/, ''); }   /* 채점과 같은 기준: 줄 끝 공백 · 맨 끝 빈 줄은 보지 않는다 */
+    function setMode(m) {
+      mode = m;
+      if (rtabs) rtabs.querySelectorAll('.rt').forEach(function (t) { var on = t.dataset.mode === m; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      if (rsbox) rsbox.hidden = m !== 's';
+      rbox.hidden = m !== 'c';
+      if (rsum) rsum.hidden = m !== 's';
+      if (rhint && rhint.dataset.s) rhint.textContent = m === 's' ? rhint.dataset.s : rhint.dataset.c;
+    }
+    function card(i) {
+      var c = document.createElement('div'); c.className = 'rs wait';
+      c.innerHTML = '<div class="rsh"><b>예시 ' + (SAMPLES.length > 1 ? i + 1 : '') + '</b><span class="rsv">실행 중…</span><span class="rsm"></span></div>'
+        + '<div class="rsg"><div><span class="cap">입력</span><pre class="runout"></pre></div><div><span class="cap">기대 출력</span><pre class="runout"></pre></div><div><span class="cap">내 출력</span><pre class="runout mine"></pre></div></div><div class="rsn" hidden></div>';
+      var pre = c.querySelectorAll('pre'); pre[0].textContent = SAMPLES[i]['in'] === '' ? '(입력 없음)' : SAMPLES[i]['in']; if (SAMPLES[i]['in'] === '') pre[0].classList.add('empty'); pre[1].textContent = SAMPLES[i].out;
+      return c;
+    }
+    function fillCard(c, i, j) {
+      var v = c.querySelector('.rsv'), m = c.querySelector('.rsm'), mine = c.querySelector('pre.mine'), note = c.querySelector('.rsn'), meta = [];
+      if (j.time !== null && j.time !== undefined) meta.push(j.time.toFixed(3) + '초'); m.textContent = meta.join(' ');
+      var errs = []; if (j.stderr && j.stderr.trim() !== '') errs.push(j.stderr.replace(/\s+$/, '')); if (j.message && j.message.trim() !== '') errs.push(j.message.trim());
+      if (!j.ok_run) {
+        c.className = 'rs err'; v.textContent = '⚠ ' + (j.label || '실행 오류'); mine.textContent = j.stdout || ''; note.hidden = false; note.className = 'rsn err'; note.textContent = errs.join('\n\n') || '실행하지 못했습니다.';
+        markErr(errs.join('\n')); return false;
+      }
+      var want = norm(SAMPLES[i].out).split('\n'), got = norm(j.stdout).split('\n'), same = norm(SAMPLES[i].out) === norm(j.stdout);
+      mine.textContent = '';
+      if (norm(j.stdout) === '') { mine.textContent = '(출력이 없습니다)'; mine.classList.add('empty'); }
+      else got.forEach(function (ln, k) { var sp = document.createElement('span'); sp.textContent = ln; sp.className = 'ln' + (!same && ln !== want[k] ? ' dl' : ''); mine.appendChild(sp); });
+      if (same) { c.className = 'rs ok'; v.textContent = '✓ 일치'; return true; }
+      c.className = 'rs bad'; v.textContent = '✕ 다름';
+      var k = 0; while (k < want.length && k < got.length && want[k] === got[k]) k++;
+      var why = got.length !== want.length && k >= Math.min(want.length, got.length) ? '줄 수가 다릅니다 (기대 ' + want.length + '줄, 내 출력 ' + (norm(j.stdout) === '' ? 0 : got.length) + '줄).' : (k + 1) + '번째 줄이 다릅니다.';
+      var squash = function (t) { return norm(t).replace(/\s+/g, ''); };
+      if (squash(SAMPLES[i].out) === squash(j.stdout)) why += ' 글자는 같고 공백이나 줄바꿈만 다릅니다.';
+      else if (squash(SAMPLES[i].out).toLowerCase() === squash(j.stdout).toLowerCase()) why += ' 대문자 · 소문자를 확인하세요.';
+      note.hidden = false; note.className = 'rsn'; note.textContent = why;
+      return false;
+    }
+    function pollOne(id, tries, my, done) {
+      fetch(apiUrl + '?action=run_poll&id=' + id).then(function (r) { return r.json(); }).then(function (j) {
+        if (my !== seq) return;
+        if (!j.ok) { done({ ok_run: false, label: j.error }); return; }
+        if (!j.done) { if (tries > 120) { done({ ok_run: false, label: '실행이 너무 오래 걸립니다' }); return; } setTimeout(function () { pollOne(id, tries + 1, my, done); }, 600); return; }
+        done(j);
+      }).catch(function () { if (my === seq) setTimeout(function () { pollOne(id, tries + 1, my, done); }, 1500); });
+    }
+    function runSamples() {
+      var my = ++seq; hideResult(); markErr('');
+      rsbox.textContent = ''; rsum.textContent = ''; rsum.className = 'small muted';
+      if (getCode().trim() === '') { rsum.textContent = '코드를 입력하세요.'; rsum.className = 'small warnmsg'; return; }
+      rbtn.disabled = true;
+      var cards = SAMPLES.map(function (x, i) { var c = card(i); rsbox.appendChild(c); return c; }), left = SAMPLES.length, okN = 0;
+      fetch(apiUrl + '?action=run_samples', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ problem_id: pid, set_id: setId, lang: langSel.value, source: getCode() }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (my !== seq) return;
+          if (!j.ok) { rsbox.textContent = ''; rsum.textContent = j.error; rsum.className = 'small warnmsg'; rbtn.disabled = false; return; }
+          j.ids.forEach(function (id, i) {
+            if (!cards[i]) return;
+            pollOne(id, 0, my, function (res) {
+              if (fillCard(cards[i], i, res)) okN++;
+              if (--left === 0) {
+                rbtn.disabled = false;
+                rsum.textContent = '예시 ' + SAMPLES.length + '개 가운데 ' + okN + '개 일치' + (okN === SAMPLES.length ? ' — 이제 제출해 보세요.' : '');
+                rsum.className = 'small ' + (okN === SAMPLES.length ? 'okmsg' : 'warnmsg');
+              }
+            });
+          });
+        })
+        .catch(function () { if (my === seq) { rsbox.textContent = ''; rsum.textContent = '실행을 시작하지 못했습니다.'; rsum.className = 'small warnmsg'; rbtn.disabled = false; } });
+    }
+    if (rtabs) rtabs.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('.rt') : null; if (!t) return;      /* 실행 중에도 탭은 오갈 수 있다 (실행 단추만 잠겨 있다) */
+      setMode(t.dataset.mode);
+      if (t.dataset.mode === 'c' && rin.value === '' && !rin.dataset.touched) { rin.value = rbox.getAttribute('data-sample') || ''; rin.dataset.touched = '1'; }
+    });
+
     toggle.addEventListener('click', function () {
       if (rbtn.disabled) return;   /* 앞 실행이 아직 끝나지 않았으면 기다린다 */
-      if (rbox.hidden) {
-        /* 처음 한 번만: 열고, 첫 번째 입력 예시로 채운다 (예시가 없으면 빈 입력) */
-        rbox.hidden = false;
-        rin.value = rbox.getAttribute('data-sample') || '';
+      if (!opened) {
+        /* 처음 한 번만: 연다. 예시가 있으면 예시로 확인, 없으면 빈 입력으로 직접 실행 */
+        opened = true;
+        if (rtabs) rtabs.hidden = false;
+        rin.value = rbox.getAttribute('data-sample') || ''; rin.dataset.touched = '1';
         toggle.textContent = '실행';
         toggle.classList.add('on');
         toggle.setAttribute('aria-expanded', 'true');
         if (rhint) rhint.hidden = false;
+        setMode(mode);
       }
-      run();
+      if (mode === 's') runSamples(); else run();
     });
   })();
 

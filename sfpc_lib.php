@@ -2053,7 +2053,7 @@ function sfpc_box_score(int $n, int $min): int { return max(20, 100 - 2 * max(0,
      · 틀린 채로 Enter: -1점, 콤보는 0으로. (지우개로 고친 뒤 Enter 하면 된다)
    점수 = 맞은 수 - 틀린 수 + 콤보 덤 (0 아래로는 내려가지 않는다). SFPC_TYPE_FULL 점이면 100점.
    브라우저는 Enter 마다의 결과(1 맞음 · 0 틀림)를 차례로 보내고, 콤보와 점수는 서버가 센다. 모든 팀이 같은 낱말 묶음을 받고 순서만 섞인다. */
-const SFPC_TYPE_SEC = 30;
+const SFPC_TYPE_SEC = 40;         /* 12/27 어렵다는 의견으로 30 → 40초. 100점 기준(SFPC_TYPE_FULL)은 그대로 */
 const SFPC_TYPE_FULL = 30;        /* 1초에 네 글자쯤 (12/23 시험 뒤 25 → 30) */
 const SFPC_COMBO_EVERY = 5;        /* 콤보 덤: 이만큼 이어질 때마다 +1 (타자 · 리듬) */
 const SFPC_TYPE_WORDS = ['print', 'input', 'int', 'float', 'str', 'for', 'while', 'if', 'else', 'elif', 'range', 'return', 'def', 'len', 'list', 'append', 'break', 'continue',

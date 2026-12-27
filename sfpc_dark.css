@@ -812,3 +812,20 @@ html.sfpc-dark .btn.nextgo:hover{background:#1B503D; color:#BBF8EB}
 html.sfpc-dark .btn.nextgo.lit{background:#0F6E56; border-color:#0F6E56; color:#FFFFFF}
 html.sfpc-dark .btn.nextgo.lit:hover{background:#085041; border-color:#085041; color:#FFFFFF}
 html.sfpc-dark .btn.navoff{background:transparent; border-color:#534AB7; color:#AFA9EC}
+/* (12/27 손으로 덧붙임) 예시 한 번에 실행 · 편집기 손질 · 문법 설명 창 */
+html.sfpc-dark .runtabs .rt{border:1px solid #3E2C5E; background:#201533; color:#ADA7DE}
+html.sfpc-dark .runtabs .rt.on{background:#534AB7; border-color:#534AB7; color:#FFFFFF}
+html.sfpc-dark .rs{border-color:#3D2B5C; background:#201533}
+html.sfpc-dark .rs.ok{border-left-color:#1D9E75} html.sfpc-dark .rs.bad, html.sfpc-dark .rs.err{border-left-color:#E24B4A}
+html.sfpc-dark .rs.ok .rsv, html.sfpc-dark .okmsg{color:#5DCAA5} html.sfpc-dark .rs.bad .rsv, html.sfpc-dark .rs.err .rsv, html.sfpc-dark .rsn{color:#F09595}
+html.sfpc-dark .rsg .cap{color:#AFA9EC} html.sfpc-dark .rsm{color:#8780A6}
+html.sfpc-dark .rsg .runout .ln.dl{background:#4B1C19; box-shadow:inset 3px 0 0 #E24B4A}
+html.sfpc-dark .rsn.err{background:#4B1C19; color:#E38E8C}
+html.sfpc-dark .cm-indent-guide{box-shadow:inset 1px 0 0 rgba(175,169,236,.22)}
+html.sfpc-dark .cm-samename{background:rgba(250,199,117,.26)}
+html.sfpc-dark .sfpc-guide-modal .parts .pt{color:#A09BC6} html.sfpc-dark .sfpc-guide-modal .parts .pt.on{color:#E8E5F8; border-bottom-color:#7F77DD}
+html.sfpc-dark .sfpc-guide-modal .body h1{border-bottom-color:#3A2956}
+html.sfpc-dark .sfpc-guide-modal .body h3{color:#CECBF6}
+html.sfpc-dark .sfpc-guide-modal .body pre{background:#1D132F; border-color:#3D2B5C}
+html.sfpc-dark .sfpc-guide-modal .body th{background:#2A1D45}
+html.sfpc-dark .sfpc-guide-modal .body p > strong:only-child{color:#AFA9EC}

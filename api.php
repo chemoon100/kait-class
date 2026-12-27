@@ -289,6 +289,36 @@ switch ($action) {
     jout(['ok' => true, 'id' => $rid]);
   }
 
+  /* [SFPC] 예시 한 번에 실행 (12/27) — 문제에 공개된 예시(샘플)마다 한 건씩 실행을 건다.
+     채점이 아니다. 숨은 테스트케이스는 쓰지 않고, 기대 출력과 견주는 일은 화면이 한다(예시는 이미 화면에 나와 있다). */
+  case 'run_samples': {
+    $me = require_login();
+    $b  = body();
+    $pid  = (int)($b['problem_id'] ?? 0);
+    $lang = (string)($b['lang'] ?? '');
+    $src  = nl_clean($b['source'] ?? '');
+    if (!isset(langs()[$lang])) jerr('지원하지 않는 언어입니다');
+    if (trim($src) === '')      jerr('코드를 입력하세요');
+    if (strlen($src) > 64 * 1024) jerr('코드가 너무 깁니다 (64KB 이내)');
+    $p = $pid ? one("SELECT id, active FROM problems WHERE id = ?", [$pid]) : null;
+    if (!$p) jerr('문제를 찾을 수 없습니다', 404);
+    if (!problem_visible($me, $p, isset($b['set_id']) ? (int)$b['set_id'] : null)) jerr('지금은 실행할 수 없는 문제입니다', 403);
+    $samples = all("SELECT input FROM testcases WHERE problem_id = ? AND is_sample = 1 ORDER BY seq, id LIMIT 5", [$pid]);
+    if (!$samples) jerr('이 문제에는 공개된 예시가 없습니다');
+    $last = col("SELECT created_at FROM runs WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$me['id']]);
+    if ($last) {
+      $wait = RUN_COOLDOWN - (time() - strtotime((string)$last));
+      if ($wait > 0) jerr($wait . '초 뒤에 다시 실행할 수 있습니다', 429);
+    }
+    $ids = tx(function (PDO $d) use ($me, $pid, $lang, $src, $samples) {
+      $ids = [];
+      $st = $d->prepare("INSERT INTO runs(user_id,problem_id,lang,source_code,stdin,state,created_at,queued_at) VALUES(?,?,?,?,?, 'pending', ?,?)");
+      foreach ($samples as $s) { $st->execute([$me['id'], $pid, $lang, $src, mb_substr(nl_clean((string)$s['input']), 0, RUN_MAX_STDIN), now(), now()]); $ids[] = (int)$d->lastInsertId(); }
+      return $ids;
+    });
+    jout(['ok' => true, 'ids' => $ids]);
+  }
+
   /* ── 학생: 실행 결과 확인 ── */
   case 'run_poll': {
     $me  = require_login();

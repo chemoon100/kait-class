@@ -88,6 +88,7 @@
     + '#sfpcDeco .dk-sh output{min-width:1.5em;text-align:right;font-weight:700;color:#9FE1CB}'
     + '#sfpcDeco .dk-n{margin:0;font-size:12px;color:#AFA9EC}'
     + '#sfpcDeco button:focus-visible,#sfpcDeco input:focus-visible{outline:2px solid #5DCAA5;outline-offset:2px}'
+    + '#sfpcDeco .dk-cap{min-width:5.2em;font-size:13px;color:#CECBF6;align-self:center}'
     + '#decoBtn{white-space:nowrap}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -107,7 +108,7 @@
   /* ── 꾸미기 단추와 창 ── */
   var btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'btn sm'; btn.id = 'decoBtn'; btn.textContent = '꾸미기';
-  btn.title = '코딩 창의 색(테마)과 파워 모드를 고릅니다';
+  btn.title = '코딩 창의 색(테마) · 글씨 크기 · 파워 모드를 고릅니다';
   var fs = document.getElementById('fsBtns');
   if (fs && fs.parentNode) fs.parentNode.insertBefore(btn, fs); else if (frame.parentNode) frame.parentNode.insertBefore(btn, frame);
 
@@ -129,6 +130,27 @@
     b.addEventListener('click', function () { theme = k; save('sfpcEdTheme', k); applyTheme(); paint(); });
     tBtns[k] = b; rowT.appendChild(b);
   });
+
+  /* ── 글씨 크기 (12/27): 코딩 창(11~24) · 문제 글과 설명(네 단계). 이 브라우저에 기억한다 ── */
+  var SCALE = { s: ['작게', 0.92], m: ['보통', 1], l: ['크게', 1.15], x: ['아주 크게', 1.3] };
+  var scale = load('sfpcTextScale', 'm'); if (!SCALE[scale]) scale = 'm';
+  function applyScale() { document.documentElement.style.setProperty('--ptxt', String(SCALE[scale][1])); }
+  applyScale();
+  var secS = el('section'); secS.appendChild(el('h3', '', '글씨 크기'));
+  var rowS = el('div', 'dk-row dk-fx'); rowS.setAttribute('role', 'group'); rowS.setAttribute('aria-label', '문제 글 크기'); var sBtns = {};
+  var capS = el('span', 'dk-cap', '문제 · 설명'); rowS.appendChild(capS);
+  Object.keys(SCALE).forEach(function (k) {
+    var b = el('button', 'dk-c', SCALE[k][0]); b.type = 'button'; b.dataset.scale = k;
+    b.addEventListener('click', function () { scale = k; save('sfpcTextScale', k); applyScale(); paint(); });
+    sBtns[k] = b; rowS.appendChild(b);
+  });
+  secS.appendChild(rowS);
+  var shE = el('label', 'dk-sh'); shE.style.marginTop = '12px'; shE.appendChild(el('span', 'dk-cap', '코딩 창'));
+  var rngE = el('input'); rngE.type = 'range'; rngE.min = '11'; rngE.max = '24'; rngE.step = '1'; rngE.id = 'decoEdFont'; shE.appendChild(rngE);
+  var outE = el('output'); shE.appendChild(outE);
+  if (window.SfpcEdFont) secS.appendChild(shE);
+  rngE.addEventListener('input', function () { if (window.SfpcEdFont) outE.textContent = String(Math.round(window.SfpcEdFont.set(rngE.value))); });
+  body.appendChild(secS);
 
   var secP = el('section'); secP.appendChild(el('h3', '', '파워 모드'));
   var lab = el('label', 'dk-on'); var chk = el('input'); chk.type = 'checkbox'; chk.id = 'decoPower'; lab.appendChild(chk);
@@ -152,6 +174,8 @@
     Object.keys(tBtns).forEach(function (k) { tBtns[k].setAttribute('aria-pressed', k === theme ? 'true' : 'false'); });
     Object.keys(fBtns).forEach(function (k) { fBtns[k].setAttribute('aria-pressed', k === fx ? 'true' : 'false'); });
     chk.checked = on; sub.hidden = !on; rng.value = String(shakeLv); outp.textContent = String(shakeLv);
+    Object.keys(sBtns).forEach(function (k) { sBtns[k].setAttribute('aria-pressed', k === scale ? 'true' : 'false'); });
+    if (window.SfpcEdFont) { rngE.value = String(Math.round(window.SfpcEdFont.get())); outE.textContent = rngE.value; }
     btn.classList.toggle('primary', on);
   }
   chk.addEventListener('change', function () { on = chk.checked; save('sfpcPower', on ? '1' : '0'); if (!on) stopAll(); paint(); });
