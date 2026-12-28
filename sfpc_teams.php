@@ -36,9 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$viewAs) {
     if (!sfpc_account_open())        redirect_with('', '아직 팀 계정을 나눠 드리기 전입니다.');
     if ($t['status'] !== 'submitted') redirect_with('', '접수가 취소된 팀은 계정을 쓸 수 없습니다.');
     $pw = $act === 'pw_random' ? sfpc_random_pw() : (string)($_POST['pw'] ?? '');
-    if ($act === 'pw' && $pw !== (string)($_POST['pw2'] ?? '')) redirect_with('', '비밀번호를 두 번 똑같이 입력해 주세요.');
+    /* 비밀번호 오류는 그 팀 칸 안에 보여 준다 (12/28) — 맨 위에 띄우면 화면이 팀 칸으로 내려가 있어 보이지 않았다 */
+    $pwFail = function (string $m) use ($t) { $_SESSION['sfpc_pw_err'] = ['team' => (int)$t['id'], 'msg' => $m]; header('Location: sfpc_teams.php#team-' . (int)$t['id']); exit; };
+    if ($act === 'pw' && $pw !== (string)($_POST['pw2'] ?? '')) $pwFail('두 비밀번호가 서로 다릅니다. 똑같이 두 번 입력해 주세요. 비밀번호는 바뀌지 않았습니다.');
     $e = sfpc_account_set_pw($t, $pw, $u);
-    if ($e !== '') redirect_with('', $e);
+    if ($e !== '') $pwFail($e);
     /* 무작위 비밀번호는 그 팀 칸 안에 한 번만 크게 보여 준다 (다음 화면에서 꺼내고 지운다) */
     if ($act === 'pw_random') $_SESSION['sfpc_pw_once'] = ['team' => (int)$t['id'], 'pw' => $pw];
     $_SESSION['flash'] = ['msg' => '"' . $t['team_name'] . '" 팀 계정 ' . sfpc_account_id($t)
@@ -65,6 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$viewAs) {
 }
 
 [$msg, $err] = flash_take();
+$pwErr = $_SESSION['sfpc_pw_err'] ?? null; unset($_SESSION['sfpc_pw_err']);   /* 팀 계정 비밀번호 오류 — 한 번만 보여 준다 */
 $applied = !empty($_SESSION['sfpc_applied']); unset($_SESSION['sfpc_applied']);
 $fresh = $viewAs ? null : sfpc_qna_fresh($u);
 $pwOnce = $_SESSION['sfpc_pw_once'] ?? null; unset($_SESSION['sfpc_pw_once']);
@@ -201,13 +204,15 @@ sfpc_css();
             </div>
           <?php endif; ?>
           <?php if (!$viewAs): ?>
-          <details<?= $hasPw ? '' : ' open' ?>>
+          <?php $pwE = ($pwErr && (int)$pwErr['team'] === (int)$t['id']) ? (string)$pwErr['msg'] : ''; ?>
+          <details<?= (!$hasPw || $pwE !== '') ? ' open' : '' ?>>
             <summary><?= $hasPw ? '비밀번호 바꾸기' : '비밀번호 정하기' ?></summary>
             <form method="post" class="sfpc-acc-f" style="margin-bottom:8px">
               <?= sfpc_csrf_field() ?><input type="hidden" name="id" value="<?= (int)$t['id'] ?>">
               <button class="btn sm primary" name="act" value="pw_random"<?= $hasPw ? ' onclick="return confirm(\'새 비밀번호를 만들까요?\n지금 쓰는 비밀번호로는 더 로그인할 수 없게 됩니다. 팀원에게 새 비밀번호를 다시 알려 주어야 합니다.\')"' : '' ?>>새 비밀번호 만들기 (사이트가 무작위로)</button>
             </form>
-            <form method="post" class="sfpc-acc-f" autocomplete="off">
+            <form method="post" class="sfpc-acc-f js-pwform" autocomplete="off">
+              <p class="pw-err" role="alert"<?= $pwE === '' ? ' hidden' : '' ?>><?= h($pwE) ?></p>
               <?= sfpc_csrf_field() ?><input type="hidden" name="id" value="<?= (int)$t['id'] ?>">
               <input type="password" name="pw" placeholder="새 비밀번호 (<?= SFPC_PW_MIN ?>자 이상)" minlength="<?= SFPC_PW_MIN ?>" maxlength="72" autocomplete="new-password" aria-label="새 비밀번호">
               <input type="password" name="pw2" placeholder="한 번 더" maxlength="72" autocomplete="new-password" aria-label="새 비밀번호 확인">

@@ -1075,3 +1075,5 @@ html.sfpc-guide-open{overflow:hidden}
 .sfpc-stages.dark .st.soon .d.w{color:#AFA9EC}
 .sfpc-stages.light .st.soon .d.w{color:var(--b900)}
 @media (max-width:860px){ .sfpc-stages .st .d.w{font-size:11px; letter-spacing:-.02em} }
+.sfpc-acc-f .pw-err{flex:0 0 100%; margin:0 0 2px; padding:8px 12px; border-radius:8px; background:#FDECEC; border:1px solid #F3B4B4; color:#A32D2D; font-size:13px; font-weight:600}
+.sfpc-acc-f .pw-err[hidden]{display:none}

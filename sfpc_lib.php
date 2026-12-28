@@ -660,6 +660,16 @@ function sfpc_pw_eye(): void { ?>
     inp.form && inp.form.addEventListener('submit', function () { inp.type = 'password'; });   /* 보낼 때는 다시 가린다 */
     set(false); wrap.appendChild(b);
   });
+  /* 두 칸이 다르면 보내지 않고 그 자리에서 알린다 (12/28) */
+  document.querySelectorAll('form.js-pwform').forEach(function (f) {
+    var box = f.querySelector('.pw-err'), a = f.querySelector('input[name=pw]'), b = f.querySelector('input[name=pw2]');
+    function say(m) { if (!box) return; box.textContent = m; box.hidden = !m; }
+    f.addEventListener('submit', function (e) {
+      if (a.value === b.value) return;
+      e.preventDefault(); say('두 비밀번호가 서로 다릅니다. 똑같이 두 번 입력해 주세요.'); b.focus(); b.select && b.select();
+    });
+    [a, b].forEach(function (i) { i.addEventListener('input', function () { if (box && !box.hidden && a.value === b.value) say(''); }); });
+  });
   var ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
   document.querySelectorAll('.js-pwrand').forEach(function (btn) {
     btn.addEventListener('click', function () {
