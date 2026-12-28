@@ -77,6 +77,7 @@ const SFPC_SHIRTS = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
 const SFPC_DEFAULTS = [
   'sfpc_title'        => '2026 SFPC 충북',
   'sfpc_host_region'  => '충북',                 // 이 지역의 학생 팀만 오프라인(대회장) 참가를 고를 수 있다
+  'sfpc_kichul_current' => '0',                  // 올해 대회 연도의 번호(26xxx)도 기출문제에 넣기 — 대회가 끝난 뒤에 켠다
   'sfpc_kichul_anon'  => '0',                    // 기출문제를 로그인 없이 풀기 (실행 · 제출). 끄면 지금처럼 로그인한 계정만
   'sfpc_kichul_anon_cap' => '40',                // 방문자 제출이 채점 줄에 이만큼 쌓여 있으면 더 받지 않는다
   'sfpc_onsite_due'   => '',                     // 현장 참가 선택 마감 (YYYY-MM-DD HH:MM). 그 뒤에는 새로 현장 참가를 고르지 못한다 (이미 현장인 팀은 그대로)
@@ -1003,6 +1004,15 @@ const SFPC_KICHUL_REGION = [21 => '제주', 22 => '경북', 23 => '전북', 24 =
 const SFPC_KICHUL_STAGE  = [1 => '공부하기', 2 => '준비하기', 3 => '도전하기'];
 function sfpc_kichul_open(): bool { return sfpc_setting('sfpc_kichul_open') === '1'; }
 /* 기출 묶음 번호. $sync 면 묶음을 만들고(없을 때) 번호 범위의 문제를 모두 담는다 — 문제를 더 올렸을 때도 따라온다. */
+/* 기출문제의 범위 (12/28 고침). 번호 21000~29999 가운데 **올해 대회(SFPC_CONTEST) 연도의 번호는 뺀다** —
+   올해 공부하기 · 준비하기 · 도전하기 문제도 26xxx 번호를 쓰므로, 빼지 않으면 본서버에 올리는 순간 기출문제 목록에 나타나
+   로그인한 누구에게나(로그인 없이 풀기를 켰으면 아무에게나) 보인다. 대회가 끝난 뒤 설정(sfpc_kichul_current = 1)을 켜면 올해 것도 기출에 들어간다.
+   $col: 문제 번호 열 이름. 숫자만 끼워 넣으므로 자리 표시자 없이 쓴다. */
+function sfpc_kichul_where(string $col = 'prob_no'): string {
+  $w = "$col BETWEEN " . SFPC_KICHUL_FROM . " AND " . SFPC_KICHUL_TO;
+  if (sfpc_setting('sfpc_kichul_current') !== '1') $w .= " AND $col / 1000 <> " . ((int)SFPC_CONTEST % 100);
+  return '(' . $w . ')';
+}
 function sfpc_kichul_set(bool $sync = false): int {
   $id = (int)sfpc_setting('sfpc_kichul_set');
   if ($id && !one("SELECT 1 x FROM sets WHERE id = ?", [$id])) $id = 0;
@@ -1015,13 +1025,15 @@ function sfpc_kichul_set(bool $sync = false): int {
     setting_set('sfpc_kichul_set', (string)$id);
   }
   $have = (int)col("SELECT COUNT(*) FROM set_problems WHERE set_id = ?", [$id]);
-  $want = (int)col("SELECT COUNT(*) FROM problems WHERE prob_no BETWEEN ? AND ?", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]);
-  if ($have !== $want) tx(function (PDO $d) use ($id) {
-    $d->prepare("DELETE FROM set_problems WHERE set_id = ? AND problem_id NOT IN (SELECT id FROM problems WHERE prob_no BETWEEN ? AND ?)")
-      ->execute([$id, SFPC_KICHUL_FROM, SFPC_KICHUL_TO]);
+  $kw = sfpc_kichul_where();
+  $want = (int)col("SELECT COUNT(*) FROM problems WHERE $kw");
+  $have2 = (int)col("SELECT COUNT(*) FROM set_problems sp JOIN problems p ON p.id = sp.problem_id WHERE sp.set_id = ? AND " . sfpc_kichul_where('p.prob_no'), [$id]);
+  if ($have !== $want || $have2 !== $want) tx(function (PDO $d) use ($id, $kw) {
+    $d->prepare("DELETE FROM set_problems WHERE set_id = ? AND problem_id NOT IN (SELECT id FROM problems WHERE $kw)")
+      ->execute([$id]);
     $d->prepare("INSERT OR IGNORE INTO set_problems(set_id, problem_id, required_ac, sort)
-                 SELECT ?, id, 1, prob_no FROM problems WHERE prob_no BETWEEN ? AND ?")
-      ->execute([$id, SFPC_KICHUL_FROM, SFPC_KICHUL_TO]);
+                 SELECT ?, id, 1, prob_no FROM problems WHERE $kw")
+      ->execute([$id]);
   });
   return $id;
 }
@@ -1029,7 +1041,7 @@ function sfpc_kichul_set(bool $sync = false): int {
 function sfpc_kichul_groups(): array {
   $out = [];
   foreach (all("SELECT prob_no / 1000 yy, (prob_no / 100) % 10 st, COUNT(*) n FROM problems
-                WHERE prob_no BETWEEN ? AND ? GROUP BY 1, 2 ORDER BY 1 DESC, 2", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]) as $r) {
+                WHERE " . sfpc_kichul_where() . " GROUP BY 1, 2 ORDER BY 1 DESC, 2") as $r) {
     if (isset(SFPC_KICHUL_STAGE[(int)$r['st']])) $out[(int)$r['yy']][(int)$r['st']] = (int)$r['n'];
   }
   return $out;
@@ -2295,7 +2307,7 @@ function sfpc_stage_when(string $name): string {
   return '';
 }
 function sfpc_stage_tiles(string $root = '', string $cls = ''): void {
-  $kc = sfpc_kichul_open() ? (int)col("SELECT COUNT(*) FROM problems WHERE prob_no BETWEEN ? AND ?", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]) : 0;
+  $kc = sfpc_kichul_open() ? (int)col("SELECT COUNT(*) FROM problems WHERE " . sfpc_kichul_where()) : 0;
   echo '<nav class="sfpc-stages ' . h($cls) . ($kc ? ' five' : '') . '" aria-label="SFPC 단계">';
   if ($kc) {   /* [기출문제] 공개했으면 맨 앞에 한 칸 — 접수 기간에 "지금 해 볼 수 있는 것" */
     $ys = array_keys(sfpc_kichul_groups());
