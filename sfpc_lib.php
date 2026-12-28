@@ -77,6 +77,8 @@ const SFPC_SHIRTS = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
 const SFPC_DEFAULTS = [
   'sfpc_title'        => '2026 SFPC 충북',
   'sfpc_host_region'  => '충북',                 // 이 지역의 학생 팀만 오프라인(대회장) 참가를 고를 수 있다
+  'sfpc_kichul_anon'  => '0',                    // 기출문제를 로그인 없이 풀기 (실행 · 제출). 끄면 지금처럼 로그인한 계정만
+  'sfpc_kichul_anon_cap' => '40',                // 방문자 제출이 채점 줄에 이만큼 쌓여 있으면 더 받지 않는다
   'sfpc_onsite_due'   => '',                     // 현장 참가 선택 마감 (YYYY-MM-DD HH:MM). 그 뒤에는 새로 현장 참가를 고르지 못한다 (이미 현장인 팀은 그대로)
   'sfpc_shirt_due'    => '',                     // 티셔츠 조사 마감 (YYYY-MM-DD HH:MM). 그 뒤에 오프라인으로 바꾼 팀은 티셔츠를 못 받을 수 있다
   'sfpc_apply_from'   => '2026-11-27 00:00',
@@ -1064,6 +1066,84 @@ function sfpc_api_block(?array $u, ?int $setId, int $pid): string {
   $kset = (int)sfpc_setting('sfpc_kichul_set');
   if ($kset > 0 && $setId === $kset && !sfpc_kichul_open()) return '지금은 열려 있지 않습니다';
   return '';
+}
+
+/* ── 기출문제를 로그인 없이 풀기 (12/28) ─────────────────────────
+   방문자마다 브라우저 쿠키 하나(sfpc_anon)를 주고, 처음 실행 · 제출할 때 그 쿠키에 딸린 "방문자" 계정을 하나 만든다.
+   · 이 계정은 로그인에 쓰지 못한다(비밀번호 없음, 세션에 넣지 않음). 기출 문제 화면과 그 제출 · 실행 요청에서만 쓴다.
+   · 계정이 따로 있으므로 내 제출 · 다시 제출 간격 · 결과 보기는 기존 채점 코드 그대로 돈다.
+   · 막는 장치: 설정 스위치, 방문자 제출은 팀 제출 뒤에 채점(priority), 채점 줄에 쌓인 방문자 제출 상한, 같은 IP 에서 짧은 시간에 몰아 내기 제한.
+   · 사흘 동안 쓰지 않은 방문자 계정과 그 제출은 채점 일꾼이 지운다. */
+const SFPC_ANON_SOURCE = 'sfpc_anon';
+const SFPC_ANON_COOKIE = 'sfpc_anon';
+const SFPC_ANON_PRIORITY = 5;          /* 새 제출 0, 재채점 1 — 방문자는 그 뒤 */
+const SFPC_ANON_IP_SEC = 10;           /* 같은 IP 에서 이 시간 안에 */
+const SFPC_ANON_IP_MAX = 5;            /*   이만큼까지 (한 교실이 같은 IP 로 나가는 경우를 생각해 넉넉히) */
+const SFPC_ANON_KEEP_DAYS = 3;
+function sfpc_anon_on(): bool { return sfpc_site() && sfpc_kichul_open() && sfpc_setting('sfpc_kichul_anon') === '1'; }
+function sfpc_anon_ok(?int $setId): bool { return $setId && $setId > 0 && sfpc_anon_on() && $setId === sfpc_kichul_set(); }
+function sfpc_anon_cap(): int { return max(1, min(500, (int)sfpc_setting('sfpc_kichul_anon_cap') ?: 40)); }
+function sfpc_anon_ip(): string { return substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45); }
+/* 방문자 계정. $create 가 false 이고 아직 계정이 없으면 id 0 인 빈 사람을 돌려준다(화면을 그리는 데에만 쓴다). */
+function sfpc_anon_me(bool $create): array {
+  $tok = (string)($_COOKIE[SFPC_ANON_COOKIE] ?? '');
+  if (!preg_match('/^[a-f0-9]{32}$/', $tok)) $tok = '';
+  $blank = ['id' => 0, 'login_id' => '', 'name' => '방문자', 'role' => 'student', 'group_id' => null, 'source' => SFPC_ANON_SOURCE, 'approved' => 1, 'anon' => true];
+  $login = fn(string $t) => 'anon-' . substr(hash('sha256', $t), 0, 24);
+  if ($tok !== '') {
+    $u = one("SELECT id, login_id, name, role, group_id, source, approved FROM users WHERE login_id = ? AND source = ?", [$login($tok), SFPC_ANON_SOURCE]);
+    if ($u) { $u['anon'] = true; return $u; }
+  }
+  if (!$create) return $blank;
+  if ($tok === '') {
+    $tok = bin2hex(random_bytes(16));
+    setcookie(SFPC_ANON_COOKIE, $tok, ['expires' => time() + 30 * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+                                      'secure' => (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
+    $_COOKIE[SFPC_ANON_COOKIE] = $tok;
+  }
+  db()->prepare("INSERT OR IGNORE INTO users(login_id, pw_hash, name, role, group_id, source, approved, created_at) VALUES(?, '!', '방문자', 'student', NULL, ?, 1, ?)")
+      ->execute([$login($tok), SFPC_ANON_SOURCE, now()]);
+  $u = one("SELECT id, login_id, name, role, group_id, source, approved FROM users WHERE login_id = ? AND source = ?", [$login($tok), SFPC_ANON_SOURCE]);
+  if (!$u) return $blank;
+  $u['anon'] = true; return $u;
+}
+/* 방문자의 실행($kind 'run') · 제출('submit')을 지금 받아도 되는가. 안 되면 까닭을, 되면 빈 문자열을 돌려주고 한 번 낸 것으로 적는다.
+   $new: 아직 방문자 계정이 없는 브라우저 — 받아 주면 계정이 하나 생기므로, 같은 IP 에서 한 시간에 만들 수 있는 수를 따로 센다
+   (쿠키를 버려 가며 계정을 끝없이 만드는 것을 막는다). */
+const SFPC_ANON_NEW_MAX = 60;
+function sfpc_anon_block(string $kind, bool $new = false): string {
+  $ip = sfpc_anon_ip(); $now = time();
+  db()->exec("CREATE TABLE IF NOT EXISTS sfpc_anon_hits(ip TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'h')");
+  db()->exec("CREATE INDEX IF NOT EXISTS idx_sfpc_anon_hits ON sfpc_anon_hits(ip, at)");
+  if ((int)col("SELECT COUNT(*) FROM sfpc_anon_hits WHERE ip = ? AND at > ? AND kind = 'h'", [$ip, $now - SFPC_ANON_IP_SEC]) >= SFPC_ANON_IP_MAX)
+    return '같은 곳에서 너무 많이 보내고 있습니다. 잠시 뒤 다시 해 주세요';
+  if ($new && (int)col("SELECT COUNT(*) FROM sfpc_anon_hits WHERE ip = ? AND at > ? AND kind = 'n'", [$ip, $now - 3600]) >= SFPC_ANON_NEW_MAX)
+    return '같은 곳에서 너무 많은 사람이 새로 들어왔습니다. 로그인해서 풀어 주세요';
+  $cap = sfpc_anon_cap();
+  $busy = $kind === 'run'
+    ? (int)col("SELECT COUNT(*) FROM runs r JOIN users u ON u.id = r.user_id WHERE r.state IN ('pending', 'running') AND u.source = ?", [SFPC_ANON_SOURCE])
+    : (int)col("SELECT COUNT(*) FROM submissions s JOIN users u ON u.id = s.user_id WHERE s.state IN ('pending', 'judging') AND u.source = ?", [SFPC_ANON_SOURCE]);
+  if ($busy >= $cap) return '지금 채점을 기다리는 사람이 많습니다. 잠시 뒤 다시 해 주세요 (로그인하면 기다리지 않습니다)';
+  $st = db()->prepare("INSERT INTO sfpc_anon_hits(ip, at, kind) VALUES(?, ?, ?)");
+  $st->execute([$ip, $now, 'h']); if ($new) $st->execute([$ip, $now, 'n']);
+  if (random_int(1, 50) === 1) db()->prepare("DELETE FROM sfpc_anon_hits WHERE at < ?")->execute([$now - 3600]);
+  return '';
+}
+/* 오래 쓰지 않은 방문자 계정과 그 제출 · 실행을 지운다 — 채점 일꾼이 한 시간에 한 번 */
+function sfpc_anon_purge(): int {
+  if (!sfpc_site()) return 0;
+  $at = (int)sfpc_setting('sfpc_anon_purged'); if (time() - $at < 3600) return 0;
+  setting_set('sfpc_anon_purged', (string)time());
+  $cut = date('Y-m-d H:i:s', time() - SFPC_ANON_KEEP_DAYS * 86400);
+  $ids = array_map('intval', array_column(all("SELECT u.id FROM users u WHERE u.source = ? AND u.created_at < ?
+            AND NOT EXISTS(SELECT 1 FROM submissions s WHERE s.user_id = u.id AND (s.created_at >= ? OR s.state IN ('pending', 'judging'))) LIMIT 500", [SFPC_ANON_SOURCE, $cut, $cut]), 'id'));
+  if (!$ids) return 0;
+  $in = implode(',', $ids);
+  tx(function (PDO $d) use ($in) {
+    foreach (['submissions', 'runs', 'sfpc_paste_try'] as $t) { try { $d->exec("DELETE FROM $t WHERE user_id IN ($in)"); } catch (Throwable $e) {} }
+    $d->exec("DELETE FROM users WHERE id IN ($in) AND source = " . $d->quote(SFPC_ANON_SOURCE));
+  });
+  return count($ids);
 }
 
 const SFPC_STAFF_NAV = ['problems', 'tags', 'results', 'lessons', 'assessments'];   /* 운영진만 */

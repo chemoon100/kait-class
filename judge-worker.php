@@ -372,7 +372,8 @@ function dispatch_run(): bool {
 
   $run = tx(function (PDO $d) {
     $st = $d->prepare("SELECT id, problem_id, lang, source_code, stdin
-                       FROM runs WHERE state='pending' ORDER BY id LIMIT 1");
+                       FROM runs WHERE state='pending'
+                       ORDER BY (SELECT COUNT(*) FROM users u WHERE u.id = runs.user_id AND u.source = 'sfpc_anon') ASC, id LIMIT 1");   /* [SFPC] 방문자의 실행은 뒤로 */
     $st->execute();
     $row = $st->fetch();
     $st->closeCursor();
@@ -493,6 +494,7 @@ while ($running) {
     pool_tick();          /* [SFPC] 채점 서버가 살아 있는지 살피고, 죽은 서버의 제출을 되돌린다 */
     monitor_sample();     /* [SFPC] 모니터링 화면의 지난 기록 (1분마다) */
     sfpc_alert_loop();    /* [SFPC] 채점 서버 · 지켜볼 주소가 죽으면 사람에게 알린다 (1분마다) */
+    if (function_exists('sfpc_anon_purge')) sfpc_anon_purge();   /* [SFPC] 오래된 방문자 계정 · 제출 정리 (한 시간에 한 번) */
     if (!$a && !$b && !$r1 && !$r2) usleep(IDLE_SLEEP);
   } catch (Throwable $e) {
     /* 루프 자체는 절대 죽지 않게 한다 */

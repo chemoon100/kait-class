@@ -564,6 +564,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('sfpc_apply_to', substr($to, 0, 16));
     $sd = str_replace('T', ' ', trim((string)($_POST['shirt_due'] ?? '')));
     setting_set('sfpc_shirt_due', ($sd !== '' && sfpc_ts($sd)) ? substr($sd, 0, 16) : '');
+    if (isset($_POST['kichul_anon_cap'])) setting_set('sfpc_kichul_anon_cap', (string)max(1, min(500, (int)$_POST['kichul_anon_cap'])));
     if (isset($_POST['onsite_due_sent'])) { $od = str_replace('T', ' ', trim((string)($_POST['onsite_due'] ?? '')));
       setting_set('sfpc_onsite_due', ($od !== '' && sfpc_ts($od)) ? substr($od, 0, 16) : ''); }
     setting_set('sfpc_schedule', trim((string)($_POST['schedule'] ?? '')));
@@ -577,7 +578,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['chat_url'])) { $cu = trim((string)$_POST['chat_url']); setting_set('sfpc_chat_url', preg_match('#^https://[^\s<>"\']+$#', $cu) ? substr($cu, 0, 200) : ''); }
     setting_set('sfpc_contact', sfpc_clean((string)($_POST['contact'] ?? ''), 100));
     setting_set('sfpc_about', $about);
-    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open', 'kichul_open', 'dark', 'power', 'paste_kichul', 'paste_study', 'paste_ready', 'paste_contest'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
+    foreach (['site', 'menu_on', 'landing_on', 'account_open', 'study_open', 'ready_open', 'contest_open', 'board_open', 'about_open', 'region_open', 'kichul_open', 'kichul_anon', 'dark', 'power', 'paste_kichul', 'paste_study', 'paste_ready', 'paste_contest'] as $k) setting_set('sfpc_' . $k, !empty($_POST[$k]) ? '1' : '0');
     redirect_with('설정을 저장했습니다.');
   }
 
@@ -1664,6 +1665,10 @@ sfpc_css('../');
       <legend>SFPC 안내</legend>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="kichul_open" value="1"<?= sfpc_kichul_open() ? ' checked' : '' ?>>
         <span><b>기출문제 공개</b> — 위쪽 메뉴와 첫 화면 단계 칸에 "기출문제"가 생깁니다. 문제 번호 <?= SFPC_KICHUL_FROM ?>~<?= SFPC_KICHUL_TO ?>(연도 2자리 · 단계 1자리 · 순번)가 대상이고, 목록은 누구나 보며 문제 열람 · 제출은 로그인한 계정이 합니다. 끄면 운영진에게만 보입니다.</span></label>
+      <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="kichul_anon" value="1"<?= sfpc_setting('sfpc_kichul_anon') === '1' ? ' checked' : '' ?>>
+        <span><b>기출문제를 로그인 없이 풀기</b> — 로그인하지 않은 방문자도 기출 문제에서 실행 · 제출할 수 있습니다. 방문자의 제출은 팀 계정의 제출보다 뒤에 채점하고, 채점 줄에
+          <input type="number" name="kichul_anon_cap" min="1" max="500" value="<?= sfpc_anon_cap() ?>" style="width:5em; display:inline-block; padding:2px 6px">건 넘게 쌓여 있으면 "잠시 뒤 다시"로 돌려보냅니다.
+          같은 곳(IP)에서는 <?= SFPC_ANON_IP_SEC ?>초에 <?= SFPC_ANON_IP_MAX ?>건까지 받습니다. 방문자의 기록은 <?= SFPC_ANON_KEEP_DAYS ?>일 뒤 지워집니다. 채점이 밀리면 이 칸을 끄면 바로 막힙니다.</span></label>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="dark" value="1"<?= sfpc_setting('sfpc_dark') === '1' ? ' checked' : '' ?>>
         <span><b>어두운 테마</b> — 접수 · 내 팀 · 문제 풀이 등 모든 화면을 첫 화면과 같은 색으로 보여 줍니다. 운영 화면은 밝은 채로 둡니다. 끄면 예전의 밝은 화면으로 돌아갑니다.</span></label>
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" name="power" value="1"<?= sfpc_setting('sfpc_power') === '1' ? ' checked' : '' ?>>

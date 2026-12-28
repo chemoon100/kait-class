@@ -47,6 +47,24 @@ $action = $_GET['action'] ?? ($_POST['action'] ?? '');
    파일 업로드처럼 본문이 JSON 이 아닌 요청에서는 빈 배열이 된다. */
 $in = body();
 
+/* [SFPC] 기출문제를 로그인 없이 풀 때의 "나" (12/28). 로그인했으면 그 사람, 아니면 기출 묶음에 한해 방문자 계정.
+   $create: 실행 · 제출처럼 기록을 남기는 요청 — 기출 묶음이어야 한다. 계정이 아직 없으면 id 0 인 빈 사람이 오고,
+   받아도 된다고 확인한 뒤(api_anon_pass)에야 계정을 만든다. 결과를 묻는 요청은 계정을 만들지 않는다. */
+function api_me(?int $setId, bool $create): array {
+  $u = me(); if ($u) return $u;
+  if (function_exists('sfpc_anon_on') && sfpc_anon_on() && (!$create || sfpc_anon_ok($setId))) return sfpc_anon_me(false);
+  jerr('로그인이 필요합니다', 401);
+}
+
+/* 방문자의 실행 · 제출을 받아도 되는지 확인하고, 처음이면 이때 계정을 만든다 */
+function api_anon_pass(array $me, string $kind): array {
+  if (empty($me['anon'])) return $me;
+  $new = (int)$me['id'] === 0;
+  if (($why = sfpc_anon_block($kind, $new)) !== '') jerr($why, 429);
+  if ($new) { $me = sfpc_anon_me(true); if ((int)$me['id'] === 0) jerr('지금은 받을 수 없습니다. 잠시 뒤 다시 해 주세요', 503); }
+  return $me;
+}
+
 switch ($action) {
 
   /* 마크다운 미리보기 — 서버에서 렌더해 편집 화면과 실제 화면을 일치시킨다 */
@@ -93,6 +111,7 @@ switch ($action) {
      이 분리 덕분에 100명이 몰려도 PHP 프로세스가 묶이지 않는다. */
   /* [SFPC] 막힌 붙여넣기 시도를 남긴다 (12/23) — 창이 뜨는 순간 한 줄. 제출하지 않아도 남는다 */
   case 'paste_try': {
+    if (!me() && function_exists('sfpc_anon_on') && sfpc_anon_on()) jout(['ok' => true]);   /* 방문자의 붙여넣기 시도는 적지 않는다 */
     $me = require_login();
     if (!function_exists('sfpc_site') || !sfpc_site()) jout(['ok' => true]);
     $b = body(); $pid = (int)($b['problem_id'] ?? 0); $sid = (int)($b['set_id'] ?? 0);
@@ -115,8 +134,9 @@ switch ($action) {
     jout(['ok' => true, 'html' => md($text), 'empty' => trim($text) === '']);
   }
   case 'submit': {
-    $me = require_login();
     $b  = body();
+    $me = api_me(isset($b['set_id']) && $b['set_id'] !== null ? (int)$b['set_id'] : null, true);
+    $anon = !empty($me['anon']);
 
     $pid   = (int)($b['problem_id'] ?? 0);
     $lang  = (string)($b['lang'] ?? '');
@@ -163,16 +183,18 @@ switch ($action) {
       if ($wait > 0) jerr('이 문제는 ' . $wait . '초 뒤에 다시 제출할 수 있습니다', 429);
     }
 
-    $sid = tx(function (PDO $d) use ($me, $pid, $setId, $lang, $src, $b) {
+    $me = api_anon_pass($me, 'submit');   /* [SFPC] 방문자: IP 제한 · 채점 줄 상한 — 지나면 (처음일 때) 계정을 만든다 */
+    $prio = $anon ? SFPC_ANON_PRIORITY : 0;
+    $sid = tx(function (PDO $d) use ($me, $pid, $setId, $lang, $src, $b, $prio) {
       $d->prepare("INSERT INTO submissions(user_id,problem_id,set_id,lang,source_code,source_hash,
-                   state,keystrokes,paste_blocked,edit_ms,created_at,queued_at)
-                   VALUES(?,?,?,?,?,?, 'pending', ?,?,?, ?,?)")
+                   state,keystrokes,paste_blocked,edit_ms,created_at,queued_at,priority)
+                   VALUES(?,?,?,?,?,?, 'pending', ?,?,?, ?,?, ?)")
         ->execute([
           $me['id'], $pid, $setId, $lang, $src, source_hash($src),
           isset($b['keystrokes'])    ? (int)$b['keystrokes']    : null,
           isset($b['paste_blocked']) ? (int)$b['paste_blocked'] : 0,
           isset($b['edit_ms'])       ? (int)$b['edit_ms']       : null,
-          now(), now(),
+          now(), now(), $prio,
         ]);
       return (int)$d->lastInsertId();
     });
@@ -184,7 +206,7 @@ switch ($action) {
   /* [SFPC] 내 지난 제출의 코드 — 문제 화면의 '이전 제출' 에서 눌러 편집기로 불러온다.
      본인 것, 그 문제 것만. 평가 묶음은 주지 않는다 (다시 손으로 치게 하는 것이 평가의 목적이다). */
   case 'my_source': {
-    $me = require_login();
+    $me = api_me(null, false);
     $s = one("SELECT s.user_id, s.problem_id, s.set_id, s.lang, s.source_code, st.set_type
               FROM submissions s LEFT JOIN sets st ON st.id = s.set_id WHERE s.id = ?", [(int)($_GET['id'] ?? 0)]);
     if (!$s || (int)$s['user_id'] !== (int)$me['id'] || (int)$s['problem_id'] !== (int)($_GET['pid'] ?? 0)) {
@@ -197,7 +219,7 @@ switch ($action) {
   }
 
   case 'poll': {
-    $me = require_login();
+    $me = api_me(null, false);
     $sid = (int)($_GET['id'] ?? 0);
 
     $s = one("SELECT s.*, st.set_type
@@ -254,8 +276,9 @@ switch ($action) {
      자기가 정한 입력으로 코드를 돌려만 본다. 채점이 아니므로
      테스트케이스와 무관하고, 기록도 제출과 다른 표에 남는다. */
   case 'run': {
-    $me = require_login();
     $b  = body();
+    $me = api_me(isset($b['set_id']) && $b['set_id'] !== null ? (int)$b['set_id'] : null, true);
+    $anon = !empty($me['anon']);
 
     $pid  = (int)($b['problem_id'] ?? 0);
     $lang = (string)($b['lang'] ?? '');
@@ -281,6 +304,7 @@ switch ($action) {
       if ($wait > 0) jerr($wait . '초 뒤에 다시 실행할 수 있습니다', 429);
     }
 
+    $me = api_anon_pass($me, 'run');
     $rid = tx(function (PDO $d) use ($me, $pid, $lang, $src, $in) {
       $d->prepare("INSERT INTO runs(user_id,problem_id,lang,source_code,stdin,state,created_at,queued_at)
                    VALUES(?,?,?,?,?, 'pending', ?,?)")
@@ -294,8 +318,9 @@ switch ($action) {
   /* [SFPC] 예시 한 번에 실행 (12/27) — 문제에 공개된 예시(샘플)마다 한 건씩 실행을 건다.
      채점이 아니다. 숨은 테스트케이스는 쓰지 않고, 기대 출력과 견주는 일은 화면이 한다(예시는 이미 화면에 나와 있다). */
   case 'run_samples': {
-    $me = require_login();
     $b  = body();
+    $me = api_me(isset($b['set_id']) && $b['set_id'] !== null ? (int)$b['set_id'] : null, true);
+    $anon = !empty($me['anon']);
     $pid  = (int)($b['problem_id'] ?? 0);
     $lang = (string)($b['lang'] ?? '');
     $src  = nl_clean($b['source'] ?? '');
@@ -313,6 +338,7 @@ switch ($action) {
       $wait = RUN_COOLDOWN - (time() - strtotime((string)$last));
       if ($wait > 0) jerr($wait . '초 뒤에 다시 실행할 수 있습니다', 429);
     }
+    $me = api_anon_pass($me, 'run');
     $ids = tx(function (PDO $d) use ($me, $pid, $lang, $src, $samples) {
       $ids = [];
       $st = $d->prepare("INSERT INTO runs(user_id,problem_id,lang,source_code,stdin,state,created_at,queued_at) VALUES(?,?,?,?,?, 'pending', ?,?)");
@@ -324,7 +350,7 @@ switch ($action) {
 
   /* ── 학생: 실행 결과 확인 ── */
   case 'run_poll': {
-    $me  = require_login();
+    $me  = api_me(null, false);
     $rid = (int)($_GET['id'] ?? 0);
 
     $r = one("SELECT * FROM runs WHERE id = ?", [$rid]);

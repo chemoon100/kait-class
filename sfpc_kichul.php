@@ -13,11 +13,14 @@ declare(strict_types=1);
 require __DIR__ . '/guard.php';
 require __DIR__ . '/layout.php';
 $u = me();
+$uHead = $u; $anon = !$u && sfpc_anon_on();   /* 로그인 없이 풀기 (12/28) — 방문자 계정이 이미 있으면 그 기록을 보여 준다 */
 
-page_head(['title' => '기출문제', 'user' => $u, 'nav' => 'sfpc_kichul']);
+page_head(['title' => '기출문제', 'user' => $uHead, 'nav' => 'sfpc_kichul']);
 sfpc_css();
 if (!sfpc_gate('sfpc_kichul_open', '기출문제', $u)) { page_foot(); exit; }
 sfpc_ai_notice('kichul', $u);   /* AI 사용 금지 안내 (12/23) */
+if ($anon) { $u = sfpc_anon_me(false); if ((int)$u['id'] === 0) $u = null; }
+$canSolve = $uHead || $anon;
 
 $sid    = sfpc_kichul_set(true);          /* 묶음이 없으면 만들고, 새로 올린 문제가 있으면 담는다 */
 $groups = sfpc_kichul_groups();
@@ -42,7 +45,7 @@ $years = array_keys($groups);
     <div class="note info">아직 올라온 기출문제가 없습니다.</div>
   <?php else: ?>
   <p class="kc-lead"><?= (2000 + min($years)) ?>년부터 <?= (2000 + max($years)) ?>년까지 SFPC에 나온 문제 <?= number_format($total) ?>개입니다.
-    <?= $u ? '문제를 눌러 바로 풀어 볼 수 있습니다.' : '목록은 누구나 볼 수 있고, 문제를 열어 제출하려면 <a href="login.php">로그인</a>해야 합니다.' ?></p>
+    <?= $uHead ? '문제를 눌러 바로 풀어 볼 수 있습니다.' : ($anon ? '로그인하지 않아도 문제를 눌러 바로 풀어 볼 수 있습니다. <a href="login.php">로그인</a>하면 기록이 남습니다.' : '목록은 누구나 볼 수 있고, 문제를 열어 제출하려면 <a href="login.php">로그인</a>해야 합니다.') ?></p>
 
   <nav class="kc-years" aria-label="연도">
     <?php foreach ($groups as $y => $g): ?>
@@ -60,7 +63,7 @@ $years = array_keys($groups);
     <thead><tr><th>번호</th><th>제목</th><th>제한</th><?php if ($u): ?><th>내 결과</th><?php endif; ?></tr></thead>
     <tbody>
     <?php foreach ($rows as $p):
-      $href = $u ? 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $sid : 'login.php';
+      $href = $canSolve ? 'problem.php?no=' . (int)$p['prob_no'] . '&amp;set=' . $sid : 'login.php';
       $m = $mine[(int)$p['id']] ?? null; ?>
       <tr>
         <td class="kc-no"><?= (int)$p['prob_no'] ?></td>

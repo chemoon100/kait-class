@@ -21,7 +21,7 @@ $pending = all("SELECT id, login_id, name, created_at
 $sql = "SELECT u.id, u.login_id, u.name, u.role, u.created_at, u.group_id, u.source,
                g.name AS group_name
         FROM users u LEFT JOIN groups g ON g.id = u.group_id
-        WHERE u.approved = 1";
+        WHERE u.approved = 1 AND u.source <> 'sfpc_anon'";   /* [SFPC] 기출을 로그인 없이 푼 방문자 계정은 목록에 넣지 않는다 */
 $args = [];
 if ($q !== '') { $sql .= " AND (u.login_id LIKE ? OR u.name LIKE ?)"; $args[] = "%$q%"; $args[] = "%$q%"; }
 if ($gsel === '0')    $sql .= " AND u.group_id IS NULL";
@@ -30,7 +30,7 @@ if ($roleSel !== '')  { $sql .= " AND u.role = ?"; $args[] = $roleSel; }
 $sql .= " ORDER BY u.role DESC, g.sort, g.name, u.login_id";
 
 $users    = all($sql, $args);
-$total    = (int)col("SELECT COUNT(*) FROM users");
+$total    = (int)col("SELECT COUNT(*) FROM users WHERE source <> 'sfpc_anon'");
 $filtered = ($q !== '' || $gsel !== '' || $roleSel !== '');
 
 page_head(['title' => '회원', 'root' => '../', 'user' => $me, 'nav' => 'ops']);

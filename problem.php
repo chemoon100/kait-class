@@ -6,6 +6,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/guard.php';
 require_once __DIR__ . '/layout.php';
 $u = me();   /* 문제는 로그인하지 않아도 볼 수 있다 */
+/* [SFPC] 기출문제를 로그인 없이 풀기 (12/28) — 기출 묶음 안이면 방문자 계정으로 본다. 위쪽 메뉴에는 로그인하지 않은 것으로 보인다. */
+$uHead = $u; $sfAnon = false;
+if (!$u && function_exists('sfpc_anon_ok') && sfpc_anon_ok((int)($_GET['set'] ?? 0))) { $u = sfpc_anon_me(false); $sfAnon = true; }
 
 $no = (int)($_GET['no'] ?? 0);
 $p  = one("SELECT * FROM problems WHERE prob_no = ?", [$no]);
@@ -114,7 +117,7 @@ if ($u) { $lastSub = col("SELECT created_at FROM submissions WHERE user_id = ? A
 /* [SFPC] AI 사용 금지 안내 — 기출문제 · 공부하기 · 준비하기 · 도전하기 (12/23) */
 $aiStage = ($set && function_exists('sfpc_site') && sfpc_site()) ? sfpc_ai_stage((int)$set['id']) : '';
 
-page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' => $u,
+page_head(['title' => $p['prob_no'] . '. ' . $p['title'], 'root' => '', 'user' => $uHead,
             'nav' => $set ? ($isAssess ? 'assessments' : 'lessons') : 'problems']);
 if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int)$set['id'])); }
 ?>
@@ -146,7 +149,7 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
   <?php if ($flashMsg): ?><div class="note ok"><?= h($flashMsg) ?></div><?php endif; ?>
   <?php if ($flashErr): ?><div class="note err"><?= h($flashErr) ?></div><?php endif; ?>
 
-  <?php if ((int)$p['active'] === 0): ?>
+  <?php if ((int)$p['active'] === 0 && (is_admin($u) || !(function_exists('sfpc_site') && sfpc_site()))):   /* [SFPC] 운영진에게만 — 학생 · 방문자에게는 뜻 없는 안내다 */ ?>
     <div class="note info">이 문제는 잠겨 있어 문제 모음에 보이지 않습니다.</div>
   <?php endif; ?>
 
@@ -343,6 +346,7 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
       <?php if ($u): ?>
       <div class="sec" id="mySubs">
         <h2><span class="emo" aria-hidden="true">📋</span>내 제출</h2>
+        <?php if ($sfAnon): ?><p class="small muted">로그인하지 않고 푸는 중입니다. 기록은 이 브라우저에서만 보이고 며칠 뒤 지워집니다. <a href="login.php?next=<?= rawurlencode($_SERVER['REQUEST_URI'] ?? '/') ?>">로그인</a>하면 기록이 남고 채점을 기다리지 않습니다.</p><?php endif; ?>
         <?php if (!$mine): ?>
           <p class="small muted">아직 제출한 적이 없습니다.</p>
         <?php else: ?>
@@ -352,7 +356,7 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
               <tr>
                 <td class="num"><?= substr((string)$m['created_at'], 5, 11) ?></td>
                 <td><?= verdict_badge($m['verdict'], $m['state']) ?></td>
-                <td class="num"><a class="codelink" href="results.php?id=<?= (int)$m['id'] ?>"><?= h(lang_label($m['lang'])) ?></a></td>
+                <td class="num"><?php if ($sfAnon): ?><?= h(lang_label($m['lang'])) ?><?php else: ?><a class="codelink" href="results.php?id=<?= (int)$m['id'] ?>"><?= h(lang_label($m['lang'])) ?></a><?php endif; ?></td>
                 <td class="num right"><?= $m['max_time'] !== null
                       ? number_format((float)$m['max_time'], 3) . 's' : '' ?></td>
               </tr>
