@@ -2197,6 +2197,23 @@ const SFPC_STAGES = [
   'contest' => ['도전하기',   'sfpc_contest.php', 'STAGE 3', '실전'],
   'board'   => ['스코어보드', 'sfpc_board.php',   'RESULT',  '순위 공개'],
 ];
+/* 단계 버튼에 적을 기간 (12/28) — 설정의 "대회 일정" 글에서 그 단계의 줄을 찾아 날짜만 짧게 줄인다.
+   "2027년 1월 4일(월) ~ 1월 14일(목)" → "1/4(월) ~ 1/14(목)", "1월 13일(수) · 14일(목) 매일 …" → "1/13(수) ~ 1/14(목)",
+   날짜가 하루뿐이고 시각 범위가 있으면 "1/15(금) 09:30 ~ 13:00". 줄이 없거나 날짜를 못 읽으면 빈 문자열. */
+function sfpc_stage_when(string $name): string {
+  foreach (preg_split('/\R/u', (string)sfpc_setting('sfpc_schedule')) as $ln) {
+    $ln = str_replace('**', '', trim(preg_replace('/^[-*\d.\s]+/u', '', trim($ln)) ?? ''));
+    if (!preg_match('/^(.{1,12}?)\s*[:：]\s*(.+)$/u', $ln, $m) || trim($m[1]) !== $name) continue;
+    if (!preg_match_all('/(?:(\d{1,2})월\s*)?(\d{1,2})일\s*(?:\(([일월화수목금토])\))?/u', $m[2], $d, PREG_SET_ORDER)) return '';
+    $mon = 0; $days = [];
+    foreach ($d as $x) { if ($x[1] !== '') $mon = (int)$x[1]; if ($mon > 0) $days[] = $mon . '/' . (int)$x[2] . (($x[3] ?? '') !== '' ? '(' . $x[3] . ')' : ''); }
+    if (!$days) return '';
+    $first = $days[0]; $last = $days[count($days) - 1];
+    if ($first !== $last) return $first . ' ~ ' . $last;
+    return $first . (preg_match('/(\d{1,2}:\d{2})\s*[~\-–]\s*(\d{1,2}:\d{2})/u', $m[2], $t) ? ' ' . $t[1] . ' ~ ' . $t[2] : '');
+  }
+  return '';
+}
 function sfpc_stage_tiles(string $root = '', string $cls = ''): void {
   $kc = sfpc_kichul_open() ? (int)col("SELECT COUNT(*) FROM problems WHERE prob_no BETWEEN ? AND ?", [SFPC_KICHUL_FROM, SFPC_KICHUL_TO]) : 0;
   echo '<nav class="sfpc-stages ' . h($cls) . ($kc ? ' five' : '') . '" aria-label="SFPC 단계">';
@@ -2210,6 +2227,7 @@ function sfpc_stage_tiles(string $root = '', string $cls = ''): void {
     echo '<a class="st' . ($on ? ' live' : ' soon') . '" href="' . h($root . $href) . '">'
        . '<span class="tag">' . h($tag) . '</span><b>' . h($name) . '</b>'
        . '<span class="d">' . h($on ? $desc : '준비 중') . '</span>'
+       . (($when = sfpc_stage_when($name)) !== '' ? '<span class="d w">' . h($when) . '</span>' : '')
        . ($on ? '<i class="zap" aria-hidden="true"></i>' : '') . '</a>';
   }
   echo '</nav>';

@@ -1071,3 +1071,7 @@ html.sfpc-guide-open{overflow:hidden}
 .md pre code, .sfpc-guide-modal .body pre code{background:transparent; padding:0}
 .sfpc-way label.shut{cursor:not-allowed; opacity:.6; background:var(--bg-2, #F4F5F8)}
 .sfpc-way label.shut em{font-style:normal; font-size:11px; font-weight:700; margin-left:6px; padding:1px 7px; border-radius:99px; background:#FDE8E8; color:#B42318}
+.sfpc-stages .st .d.w{margin-top:-3px; font-weight:600; font-variant-numeric:tabular-nums}
+.sfpc-stages.dark .st.soon .d.w{color:#AFA9EC}
+.sfpc-stages.light .st.soon .d.w{color:var(--b900)}
+@media (max-width:860px){ .sfpc-stages .st .d.w{font-size:11px; letter-spacing:-.02em} }
