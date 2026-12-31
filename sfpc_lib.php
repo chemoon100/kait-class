@@ -926,6 +926,120 @@ function sfpc_status_badge(array $t): string {
   return '<span class="v ' . $cls . '">' . h(SFPC_STATUS_NAME[$t['status']] ?? $t['status']) . '</span>';
 }
 
+/* ── 아직 열지 않은 화면 (12/31 고침) ─────────────────────────
+   "준비 중입니다" 한 줄 대신 ① 시작까지 남은 기간 ② 그 단계에 필요한 정보 ③ 전체 일정을 한 화면에 보여 준다.
+   시작 시각은 준비하기 · 도전하기는 운영에서 정한 대회 시각, 없으면(공부하기는 늘) 설정의 "대회 일정" 글에서 읽는다. */
+function sfpc_sched_rows(): array {
+  $out = [];
+  foreach (preg_split('/\R/u', (string)sfpc_setting('sfpc_schedule')) as $ln) {
+    $ln = str_replace('**', '', trim(preg_replace('/^[-*\d.\s]+/u', '', trim($ln)) ?? ''));
+    if (preg_match('/^(.{1,12}?)\s*[:：]\s*(.+)$/u', $ln, $m)) $out[] = [trim($m[1]), trim($m[2])];
+  }
+  return $out;
+}
+function sfpc_sched_text(string $name): string { foreach (sfpc_sched_rows() as $r) if ($r[0] === $name) return $r[1]; return ''; }
+/* 일정 글 한 줄에서 시작 시각을 읽는다. "2027년 1월 15일(금) 09:30 ~ 13:00" → 그날 09:30, 시각이 없으면 그날 0시. 못 읽으면 0 */
+function sfpc_sched_start(string $text): int {
+  if (!preg_match('/(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일/u', $text, $d, PREG_OFFSET_CAPTURE)) return 0;
+  $mon = (int)$d[2][0]; $day = (int)$d[3][0];
+  $year = ($d[1][0] ?? '') !== '' ? (int)$d[1][0] : (int)SFPC_CONTEST + ($mon <= 6 ? 1 : 0);   /* 대회는 이듬해 1월에 열린다 */
+  $rest = substr($text, $d[0][1] + strlen($d[0][0])); $h = 0; $mi = 0;
+  $cut = preg_split('/[~\-–]/u', $rest)[0];   /* 시작 쪽만 */
+  if (preg_match('/^\s*(?:\([^)]*\))?\s*(\d{1,2}):(\d{2})/u', $cut, $t)) { $h = (int)$t[1]; $mi = (int)$t[2]; }
+  elseif (preg_match('/^\s*(?:\([^)]*\))?[^\d]{0,12}?(오전|오후)\s*(\d{1,2})시(?:\s*(\d{1,2})분)?/u', $cut, $t)) { $h = (int)$t[2] % 12 + ($t[1] === '오후' ? 12 : 0); $mi = (int)($t[3] ?? 0); }
+  $ts = mktime($h, $mi, 0, $mon, $day, $year);
+  return $ts === false ? 0 : $ts;
+}
+/* 단계가 시작하는 때 (없으면 0) */
+function sfpc_stage_start(string $stage): int {
+  if ($stage === 'ready')   { $f = 0; foreach (sfpc_rounds('ready') as $r) { $t = sfpc_round_time($r); if ($t['state'] !== 'unset' && (!$f || $t['from'] < $f)) $f = $t['from']; } if ($f) return $f; }
+  if ($stage === 'contest' || $stage === 'board') { $t = sfpc_round_time(sfpc_main_round()); if ($t['state'] !== 'unset') return $t['from']; }
+  $name = ['study' => '공부하기', 'ready' => '준비하기', 'contest' => '도전하기', 'board' => '도전하기'][$stage] ?? '';
+  return $name === '' ? 0 : sfpc_sched_start(sfpc_sched_text($name));
+}
+function sfpc_ko_time(int $ts): string {
+  $h = (int)date('G', $ts); $m = (int)date('i', $ts);
+  return ($h < 12 ? '오전 ' : '오후 ') . ($h % 12 === 0 ? 12 : $h % 12) . '시' . ($m ? ' ' . $m . '분' : '');
+}
+function sfpc_ko_day(int $ts): string { return date('n월 j일', $ts) . '(' . ['일', '월', '화', '수', '목', '금', '토'][(int)date('w', $ts)] . ')'; }
+function sfpc_soon_page(string $settingKey, string $title): void {
+  $stage = ['sfpc_study_open' => 'study', 'sfpc_ready_open' => 'ready', 'sfpc_contest_open' => 'contest', 'sfpc_board_open' => 'board'][$settingKey] ?? '';
+  $start = sfpc_stage_start($stage); $now = time(); $left = $start - $now;
+  $rows  = sfpc_sched_rows();
+  echo '<div class="wrap narrow"><div class="sfpc-soon">'
+     . '<p class="sfpc-soon-k">' . h(sfpc_setting('sfpc_title')) . '</p>'
+     . '<h1>' . h($title) . '</h1>';
+  /* ① 남은 기간 */
+  if ($start > 0 && $left > 0) {
+    $days = (int)round((strtotime(date('Y-m-d', $start)) - strtotime(date('Y-m-d', $now))) / 86400);
+    $what = $stage === 'board' ? '도전하기가 ' : '';
+    $when = sfpc_ko_day($start) . ((int)date('Gi', $start) === 0 ? '' : ' ' . sfpc_ko_time($start));
+    echo '<div class="sfpc-soon-cd" data-left="' . (int)$left . '">'
+       . '<b class="dd">' . ($days > 0 ? 'D-' . $days : '오늘') . '</b>'
+       . '<p class="at">' . h($what) . '<b>' . h($when) . '</b>에 시작합니다</p>'
+       . '<p class="tm" aria-live="off"><span data-u="d">' . intdiv($left, 86400) . '</span><i>일</i> <span data-u="h">' . str_pad((string)(intdiv($left, 3600) % 24), 2, '0', STR_PAD_LEFT) . '</span><i>시간</i> '
+       . '<span data-u="m">' . str_pad((string)(intdiv($left, 60) % 60), 2, '0', STR_PAD_LEFT) . '</span><i>분</i> <span data-u="s">' . str_pad((string)($left % 60), 2, '0', STR_PAD_LEFT) . '</span><i>초</i></p>'
+       . '<p class="go" hidden>곧 열립니다. 화면을 새로 고쳐 주세요.</p>'
+       . '</div>';
+  } elseif ($start > 0) {
+    echo '<div class="sfpc-soon-cd"><b class="dd">곧 열립니다</b><p class="at">준비가 끝나는 대로 열립니다. 잠시 뒤 화면을 새로 고쳐 주세요.</p></div>';
+  } else {
+    echo '<p class="sfpc-soon-none">아직 준비 중입니다. 일정에 맞춰 열립니다.</p>';
+  }
+  /* ② 그 단계에 필요한 정보 */
+  $info = []; $place = sfpc_sched_text('장소');
+  if ($stage === 'study') {
+    if (($x = sfpc_sched_text('공부하기')) !== '') $info[] = ['기간', $x];
+    $info[] = ['하는 일', '기초 문제를 차례로 풀며 준비합니다. 중학생 팀은 수료하면 정식참가자가 됩니다.'];
+    $info[] = ['참가', '팀 계정으로 로그인해서 풉니다. 장소와 시간은 자유입니다.'];
+  } elseif ($stage === 'ready') {
+    $by = [];
+    foreach (sfpc_rounds('ready') as $r) { $t = sfpc_round_time($r); if ($t['state'] !== 'unset') $by[sfpc_ko_day($t['from'])][] = sfpc_ko_time($t['from']) . '~' . preg_replace('/^(오전|오후) /u', '', sfpc_ko_time($t['to'])); }
+    if ($by) foreach ($by as $day => $ts) $info[] = [$day, implode(' · ', $ts)];
+    elseif (($x = sfpc_sched_text('준비하기')) !== '') $info[] = ['일시', $x];
+    $n = array_sum(array_map('count', $by));
+    $info[] = ['하는 일', '도전하기와 같은 환경에서 미리 경험해 봅니다.' . ($n > 1 ? ' ' . $n . '번 가운데 한 번 이상 참여합니다.' : '')];
+    $info[] = ['참가', '팀 계정으로 로그인해서 참가합니다. 온라인으로 어디서든 할 수 있습니다.'];
+  } elseif ($stage === 'contest' || $stage === 'board') {
+    $t = sfpc_round_time(sfpc_main_round());
+    $x = $t['state'] !== 'unset' ? sfpc_ko_day($t['from']) . ' ' . date('H:i', $t['from']) . ' ~ ' . date('H:i', $t['to']) : sfpc_sched_text('도전하기');
+    if ($x !== '') $info[] = ['도전하기', $x];
+    if ($stage === 'contest') { if ($place !== '') $info[] = ['장소', $place]; $info[] = ['참가', '팀 계정으로 로그인해서 참가합니다.']; }
+    else $info[] = ['스코어보드', '도전하기가 진행되는 동안 열립니다. 정식참가자 팀의 풀이 현황을 보여 줍니다.'];
+  }
+  if ($info) {
+    echo '<dl class="sfpc-soon-info">';
+    foreach ($info as $r) echo '<div><dt>' . h($r[0]) . '</dt><dd>' . h($r[1]) . '</dd></div>';
+    echo '</dl>';
+  }
+  /* ③ 전체 일정 — 지금 보는 단계에 표시 */
+  $mine = ['study' => '공부하기', 'ready' => '준비하기', 'contest' => '도전하기', 'board' => '도전하기'][$stage] ?? '';
+  if ($rows) {
+    echo '<div class="sfpc-soon-all"><h2>전체 일정</h2><dl>';
+    foreach ($rows as $r) echo '<div' . ($r[0] === $mine ? ' class="on"' : '') . '><dt>' . h($r[0]) . '</dt><dd>' . h($r[1]) . '</dd></div>';
+    echo '</dl></div>';
+  } elseif (($sc = trim(sfpc_setting('sfpc_schedule'))) !== '') {
+    echo '<div class="md sfpc-soon-sch">' . md($sc) . '</div>';
+  }
+  echo '<p class="sfpc-soon-btns">' . (sfpc_kichul_open() && $settingKey !== 'sfpc_kichul_open' ? '<a class="btn" href="sfpc_kichul.php">기출문제 풀어 보기</a> ' : '')
+     . '<a class="btn primary" href="sfpc.php">SFPC 안내와 참가 접수</a></p>'
+     . '</div></div>';
+  if ($start > 0 && $left > 0) { ?>
+<script>
+(function () {
+  var box = document.querySelector('.sfpc-soon-cd[data-left]'); if (!box) return;
+  var left0 = +box.dataset.left, t0 = performance.now(), q = function (u) { return box.querySelector('[data-u=' + u + ']'); }, p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  function tick() {
+    var s = Math.max(0, Math.round(left0 - (performance.now() - t0) / 1000));
+    q('d').textContent = Math.floor(s / 86400); q('h').textContent = p2(Math.floor(s / 3600) % 24); q('m').textContent = p2(Math.floor(s / 60) % 60); q('s').textContent = p2(s % 60);
+    if (s <= 0) { box.querySelector('.tm').hidden = true; box.querySelector('.go').hidden = false; box.querySelector('.dd').textContent = '시작'; clearInterval(iv); }
+  }
+  var iv = setInterval(tick, 1000); document.addEventListener('visibilitychange', tick);
+})();
+</script>
+<?php }
+}
+
 /* 아직 열지 않은 화면 — 운영진에게는 그대로 보여 주고(미리 보기), 그 밖에는 안내만 한다.
    돌려주는 값이 true 면 부른 쪽이 화면을 이어서 그린다. */
 function sfpc_gate(string $settingKey, string $title, ?array $u): bool {
@@ -935,15 +1049,8 @@ function sfpc_gate(string $settingKey, string $title, ?array $u): bool {
        . '아직 공개하지 않은 화면입니다. 운영진에게만 보입니다. 운영 &gt; SFPC &gt; 설정에서 공개합니다.</div></div>';
     return true;
   }
-  $schedule = trim(sfpc_setting('sfpc_schedule'));
   sfpc_preview_bar();
-  echo '<div class="wrap narrow"><div class="sfpc-soon">'
-     . '<p class="sfpc-soon-k">' . h(sfpc_setting('sfpc_title')) . '</p>'
-     . '<h1>' . h($title) . ' 화면은 준비 중입니다</h1>'
-     . '<p>일정에 맞춰 열립니다. ' . (sfpc_kichul_open() ? '지금은 참가 접수를 받고 있고, <a href="sfpc_kichul.php">기출문제</a>를 풀어 볼 수 있습니다.' : '지금은 참가 접수만 받고 있습니다.') . '</p>'
-     . ($schedule !== '' ? '<div class="md sfpc-soon-sch">' . md($schedule) . '</div>' : '')
-     . '<p style="margin-top:22px"><a class="btn primary" href="sfpc.php">SFPC 안내와 참가 접수</a></p>'
-     . '</div></div>';
+  sfpc_soon_page($settingKey, $title);
   return false;
 }
 

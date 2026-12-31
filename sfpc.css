@@ -1077,3 +1077,26 @@ html.sfpc-guide-open{overflow:hidden}
 @media (max-width:860px){ .sfpc-stages .st .d.w{font-size:11px; letter-spacing:-.02em} }
 .sfpc-acc-f .pw-err{flex:0 0 100%; margin:0 0 2px; padding:8px 12px; border-radius:8px; background:#FDECEC; border:1px solid #F3B4B4; color:#A32D2D; font-size:13px; font-weight:600}
 .sfpc-acc-f .pw-err[hidden]{display:none}
+/* 아직 열지 않은 화면 — 남은 기간 · 필요한 정보 · 전체 일정 (12/31) */
+.sfpc-soon h1{font-size:30px}
+.sfpc-soon-none{margin:6px 0 0 !important; color:var(--ink-2)}
+.sfpc-soon-cd{margin:18px auto 0; max-width:520px; padding:22px 18px 20px; border-radius:14px; background:#fff; border:1px solid var(--b100)}
+.sfpc-soon-cd .dd{display:block; font-size:54px; line-height:1; font-weight:800; letter-spacing:-.03em; color:var(--b600); font-variant-numeric:tabular-nums}
+.sfpc-soon-cd .at{margin:12px 0 0; font-size:15.5px; color:var(--ink-2)}
+.sfpc-soon-cd .at b{color:var(--b900)}
+.sfpc-soon-cd .tm{margin:12px 0 0; font-size:22px; font-weight:700; color:var(--b900); font-variant-numeric:tabular-nums; letter-spacing:.01em}
+.sfpc-soon-cd .tm i{font-style:normal; font-size:13px; font-weight:600; color:var(--ink-3); margin:0 6px 0 2px}
+.sfpc-soon-cd .go{margin:12px 0 0; font-weight:700; color:var(--b600)}
+.sfpc-soon-info, .sfpc-soon-all dl{margin:0; text-align:left}
+.sfpc-soon-info{margin:18px auto 0; max-width:520px; padding:6px 18px; border-radius:14px; background:#fff; border:1px solid var(--b100)}
+.sfpc-soon-info > div, .sfpc-soon-all dl > div{display:flex; gap:14px; padding:11px 0; border-top:1px solid var(--b50); font-size:14.5px; line-height:1.55}
+.sfpc-soon-info > div:first-child, .sfpc-soon-all dl > div:first-child{border-top:0}
+.sfpc-soon-info dt, .sfpc-soon-all dt{flex:0 0 96px; font-weight:700; color:var(--b900)}
+.sfpc-soon-info dd, .sfpc-soon-all dd{margin:0; flex:1; min-width:0; color:var(--ink-2); word-break:keep-all}
+.sfpc-soon-all{margin:22px auto 0; max-width:520px; text-align:left}
+.sfpc-soon-all h2{margin:0 0 4px; font-size:13px; font-weight:700; color:var(--ink-3); letter-spacing:.02em}
+.sfpc-soon-all dl > div.on{margin:0 -10px; padding-left:10px; padding-right:10px; border-radius:8px; background:var(--b50); border-top-color:transparent}
+.sfpc-soon-all dl > div.on + div{border-top-color:transparent}
+.sfpc-soon-all dl > div.on dt{color:var(--b600)}
+.sfpc-soon-btns{margin:24px 0 0 !important; display:flex; gap:8px; justify-content:center; flex-wrap:wrap}
+@media (max-width:560px){ .sfpc-soon{padding:30px 16px} .sfpc-soon-cd .dd{font-size:44px} .sfpc-soon-cd .tm{font-size:19px} .sfpc-soon-info dt, .sfpc-soon-all dt{flex-basis:70px} }

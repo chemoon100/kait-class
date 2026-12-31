@@ -833,3 +833,12 @@ html.sfpc-dark .md pre code, html.sfpc-dark .sfpc-guide-modal .body pre code{bac
 html.sfpc-dark .sfpc-way label.shut{background:#1A1129}
 html.sfpc-dark .sfpc-way label.shut em{background:#4A1D24; color:#FFB4AB}
 html.sfpc-dark .sfpc-acc-f .pw-err{background:#3A1620; border-color:#7A2C3A; color:#FFB4AB}
+html.sfpc-dark .sfpc-soon-cd, html.sfpc-dark .sfpc-soon-info{background:#150E24; border-color:#33265A}
+html.sfpc-dark .sfpc-soon-cd .dd{color:#A99CF5}
+html.sfpc-dark .sfpc-soon-cd .at, html.sfpc-dark .sfpc-soon-info dd, html.sfpc-dark .sfpc-soon-all dd, html.sfpc-dark .sfpc-soon-none{color:#BBB6D0}
+html.sfpc-dark .sfpc-soon-cd .at b, html.sfpc-dark .sfpc-soon-cd .tm, html.sfpc-dark .sfpc-soon-info dt, html.sfpc-dark .sfpc-soon-all dt{color:#E4E0F7}
+html.sfpc-dark .sfpc-soon-cd .tm i, html.sfpc-dark .sfpc-soon-all h2{color:#8F88AE}
+html.sfpc-dark .sfpc-soon-cd .go{color:#A99CF5}
+html.sfpc-dark .sfpc-soon-info > div, html.sfpc-dark .sfpc-soon-all dl > div{border-top-color:#2A1F45}
+html.sfpc-dark .sfpc-soon-all dl > div.on{background:#2A1F45; border-top-color:transparent}
+html.sfpc-dark .sfpc-soon-all dl > div.on dt{color:#A99CF5}
