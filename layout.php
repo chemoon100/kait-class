@@ -177,6 +177,8 @@ function page_head(array $o): void {
   $inAdminDir  = ($o['root'] ?? '') === '../';
   $isAdminArea = $isAdmin && ($inAdminDir || teacher_view($u));
   $here = $_SERVER['REQUEST_URI'] ?? '/';
+  /* 로그인 화면에서 다시 "로그인"을 누르면 돌아갈 주소가 겹겹이 싸이던 것 — 로그인 화면에서는 이미 받은 next 를 그대로 쓴다 */
+  if (basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'login.php') $here = (string)($_GET['next'] ?? '/');
   ?><!DOCTYPE html>
 <html lang="ko">
 <head>

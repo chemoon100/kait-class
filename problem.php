@@ -163,7 +163,11 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
     <span>시간 제한 <b><?= rtrim(rtrim(number_format((float)$p['time_limit'], 1), '0'), '.') ?>초</b></span>
     <span>메모리 제한 <b><?= (int)round($p['memory_limit'] / 1000) ?>MB</b></span>
     <?php foreach ($tags as $t): ?>
-      <a class="tag" href="problems.php?tag=<?= rawurlencode($t) ?>"><?= h($t) ?></a>
+      <?php /* [SFPC] 분류 표지 — 문제 모음은 운영진만 보므로, 그 밖에는 기출 목록으로 보내거나(기출 문제) 글자만 보여 준다 (12/31) */
+        if (function_exists('sfpc_site') && sfpc_site() && !is_admin($u)):
+          if ($set && $setId === sfpc_kichul_set()): ?><a class="tag" href="sfpc_kichul.php?y=<?= intdiv((int)$p['prob_no'], 1000) ?>&amp;s=<?= intdiv((int)$p['prob_no'], 100) % 10 ?>"><?= h($t) ?></a>
+          <?php else: ?><span class="tag"><?= h($t) ?></span><?php endif;
+        else: ?><a class="tag" href="problems.php?tag=<?= rawurlencode($t) ?>"><?= h($t) ?></a><?php endif; ?>
     <?php endforeach; ?>
     <?php if ($sfPart > 0 && ($sfAdmin || trim(implode('', $sfGuides)) !== '')): /* [SFPC] 문법 설명 — 설명이 있는 언어만 (관리자 권한 계정에게는 빈 것도: 눌러서 쓴다) */ ?>
       <span class="sfpc-guide-btns">
