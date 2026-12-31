@@ -143,7 +143,13 @@ if ($aiStage !== '') { sfpc_css(); sfpc_ai_notice($aiStage, $u, sfpc_ai_key((int
         </form>
       </div>
     <?php endif; ?>
-    <a class="btn" href="<?= $set ? 'set.php?id=' . $setId : 'problems.php' ?>">목록</a>
+    <?php /* [SFPC] "목록"은 그 단계의 화면으로 (12/31) — set.php 는 로그인해야 열려, 로그인 없이 기출을 푸는 방문자가 로그인 화면으로 튕겼다 */
+      $listHref = $set ? 'set.php?id=' . $setId : 'problems.php';
+      if ($set && function_exists('sfpc_site') && sfpc_site()) {
+        if ($setId === sfpc_kichul_set()) $listHref = 'sfpc_kichul.php?y=' . intdiv((int)$p['prob_no'], 1000) . '&s=' . (intdiv((int)$p['prob_no'], 100) % 10);
+        else $listHref = ['sfpc_study' => 'sfpc_study.php', 'sfpc_ready' => 'sfpc_ready.php', 'sfpc_contest' => 'sfpc_contest.php', 'sfpc_practice' => 'sfpc_practice.php'][sfpc_set_stage($setId)] ?? $listHref;
+      } ?>
+    <a class="btn" href="<?= h($listHref) ?>">목록</a>
   </div>
 
   <?php if ($flashMsg): ?><div class="note ok"><?= h($flashMsg) ?></div><?php endif; ?>

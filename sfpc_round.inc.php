@@ -20,10 +20,14 @@ $boardOn = sfpc_setting('sfpc_board_open') === '1' || sfpc_setting('sfpc_board_u
 
 page_head(['title' => $NAME, 'root' => '', 'user' => $u, 'nav' => $MAIN ? 'sfpc_contest' : 'sfpc_ready']);
 sfpc_css();
-if (!sfpc_gate($MAIN ? 'sfpc_contest_open' : 'sfpc_ready_open', $NAME, $u)) { page_foot(); exit; }
+/* 시작 전(또는 일시 미정)의 기다리는 화면은 누구에게나 보여 준다 (12/31) — 회차 일정과 남은 시간뿐이고 문제는 나오지 않는다.
+   그래서 공개 스위치 · 팀 계정 확인은 대회가 시작된 뒤의 화면에만 건다. 로그인하지 않아도 남은 시간을 볼 수 있다. */
+$c    = sfpc_round_time($round);
+$wait = in_array($c['state'], ['before', 'unset'], true);
+if (!$wait && !sfpc_gate($MAIN ? 'sfpc_contest_open' : 'sfpc_ready_open', $NAME, $u)) { page_foot(); exit; }
 if ($team || is_admin($u)) sfpc_ai_notice($MAIN ? 'contest' : 'ready', $u, $round ? 'r' . (int)$round['id'] : '');   /* AI 사용 금지 안내 (12/23) — 회차마다 한 번 확인 */
 
-if (!$team && !is_admin($u)) { ?>
+if (!$team && !is_admin($u) && !$wait) { ?>
 <div class="wrap narrow">
   <div class="phead"><h1><?= $NAME ?></h1><span class="sub"><?= h(sfpc_setting('sfpc_title')) ?></span></div>
   <div class="sfpc-soon" style="margin:20px 0"><h1>팀 계정으로 들어와 주세요</h1>
@@ -33,7 +37,6 @@ if (!$team && !is_admin($u)) { ?>
 </div>
 <?php page_foot(); exit; }
 
-$c     = sfpc_round_time($round);
 $setId = (int)($round['set_id'] ?? 0);
 $TITLE = $MAIN ? '도전하기' : ($round['title'] ?? '준비하기');
 $probs = $setId ? sfpc_set_problems($setId) : [];
@@ -42,7 +45,7 @@ $sc    = ($team && $c['state'] !== 'unset' && $c['state'] !== 'before') ? sfpc_i
 $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
 ?>
 <div class="sfpc-world sfpc-arcade">
-  <?php if (!$team): ?><div class="sfpc-world-note">운영진 미리 보기입니다. 시작 · 끝과 문제는 운영 &gt; SFPC &gt; 준비 · 도전에서 정합니다.</div><?php endif; ?>
+  <?php if (!$team && is_admin($u)): ?><div class="sfpc-world-note">운영진 미리 보기입니다. 시작 · 끝과 문제는 운영 &gt; SFPC &gt; 준비 · 도전에서 정합니다.</div><?php endif; ?>
   <?php if ($team) sfpc_notice_box($u); ?>
   <?php if (!$MAIN): /* 준비하기는 네 번 — 일정과 지금 보고 있는 회차 */ ?>
     <ol class="sfpc-rounds">
@@ -60,17 +63,11 @@ $fmt   = fn(int $t) => date('n월 j일 H:i', $t);
   <div class="sfpc-world-empty">접수가 취소된 팀은 참가할 수 없습니다. 지도 선생님께 확인해 주세요.</div>
 <?php elseif ($c['state'] === 'unset'): ?>
   <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'STAGE 3' : 'STAGE 2' ?></span><h1><?= h($TITLE) ?></h1><p>일시가 정해지면 여기에 안내합니다.</p></div>
-<?php elseif ($c['state'] === 'before'): ?>
-  <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'STAGE 3' : 'STAGE 2' ?></span><h1><?= h($TITLE) ?> — 곧 시작합니다</h1>
+  <?php sfpc_stage_brief($MAIN ? 'contest' : 'ready', false); ?>
+<?php elseif ($c['state'] === 'before'): $dd = (int)round((strtotime(date('Y-m-d', $c['from'])) - strtotime(date('Y-m-d'))) / 86400); ?>
+  <div class="sfpc-arena-h"><span class="tag"><?= $MAIN ? 'STAGE 3' : 'STAGE 2' ?> · <?= $dd > 0 ? 'D-' . $dd : 'TODAY' ?></span><h1><?= h($TITLE) ?> — 곧 시작합니다</h1>
     <p><?= h($fmt($c['from'])) ?> ~ <?= h(date('H:i', $c['to'])) ?> (<?= (int)round(($c['to'] - $c['from']) / 60) ?>분)</p></div>
-  <div class="sfpc-count" id="cd" data-at="<?= $c['from'] ?>" data-now="<?= time() ?>">--:--:--</div>
-  <script>
-  (function () { var el = document.getElementById('cd'), at = +el.dataset.at, skew = +el.dataset.now - Date.now() / 1000;
-    function p(n) { return (n < 10 ? '0' : '') + n; }
-    function tick() { var l = Math.round(at - (Date.now() / 1000 + skew)); if (l <= 0) { location.reload(); return; }
-      var d = Math.floor(l / 86400), h = Math.floor(l % 86400 / 3600), m = Math.floor(l % 3600 / 60), s = l % 60; el.textContent = (d ? d + '일 ' : '') + p(h) + ':' + p(m) + ':' + p(s); }
-    setInterval(tick, 1000); tick(); })();
-  </script>
+  <?php sfpc_count_box($c['from']); sfpc_stage_brief($MAIN ? 'contest' : 'ready', false); ?>
 <?php else: $live = $c['state'] === 'open'; ?>
   <div class="sfpc-arena-h"><span class="tag"><?= $live ? 'CONTEST RUNNING' : 'CONTEST OVER' ?></span><h1><?= h($TITLE) ?><?= $live ? '' : ' — 끝났습니다' ?></h1>
     <p><?= $team ? '우리 팀: 맞힌 문제 <b>' . (int)$sc['solved'] . '</b>개' : h($fmt($c['from'])) . ' ~ ' . h(date('H:i', $c['to'])) ?></p></div>
