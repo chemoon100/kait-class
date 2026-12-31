@@ -1100,3 +1100,4 @@ html.sfpc-guide-open{overflow:hidden}
 .sfpc-soon-all dl > div.on dt{color:var(--b600)}
 .sfpc-soon-btns{margin:24px 0 0 !important; display:flex; gap:8px; justify-content:center; flex-wrap:wrap}
 @media (max-width:560px){ .sfpc-soon{padding:30px 16px} .sfpc-soon-cd .dd{font-size:44px} .sfpc-soon-cd .tm{font-size:19px} .sfpc-soon-info dt, .sfpc-soon-all dt{flex-basis:70px} }
+.sfpc-soon-cd .dd.over{font-size:36px; color:var(--ink-2)}

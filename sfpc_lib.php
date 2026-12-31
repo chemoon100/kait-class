@@ -957,6 +957,13 @@ function sfpc_stage_start(string $stage): int {
   $name = ['study' => '공부하기', 'ready' => '준비하기', 'contest' => '도전하기', 'board' => '도전하기'][$stage] ?? '';
   return $name === '' ? 0 : sfpc_sched_start(sfpc_sched_text($name));
 }
+/* 그 단계의 대회가 모두 끝났는가 (준비하기는 네 번 모두, 도전하기 · 스코어보드는 본 대회) — 시각을 정해 둔 것만 본다 */
+function sfpc_stage_over(string $stage): bool {
+  $rs = $stage === 'ready' ? sfpc_rounds('ready') : (in_array($stage, ['contest', 'board'], true) ? array_filter([sfpc_main_round()]) : []);
+  $n = 0;
+  foreach ($rs as $r) { $t = sfpc_round_time($r); if ($t['state'] === 'unset') continue; if ($t['state'] !== 'after') return false; $n++; }
+  return $n > 0;
+}
 function sfpc_ko_time(int $ts): string {
   $h = (int)date('G', $ts); $m = (int)date('i', $ts);
   return ($h < 12 ? '오전 ' : '오후 ') . ($h % 12 === 0 ? 12 : $h % 12) . '시' . ($m ? ' ' . $m . '분' : '');
@@ -981,6 +988,8 @@ function sfpc_soon_page(string $settingKey, string $title): void {
        . '<span data-u="m">' . str_pad((string)(intdiv($left, 60) % 60), 2, '0', STR_PAD_LEFT) . '</span><i>분</i> <span data-u="s">' . str_pad((string)($left % 60), 2, '0', STR_PAD_LEFT) . '</span><i>초</i></p>'
        . '<p class="go" hidden>곧 열립니다. 화면을 새로 고쳐 주세요.</p>'
        . '</div>';
+  } elseif ($start > 0 && sfpc_stage_over($stage)) {
+    echo '<div class="sfpc-soon-cd"><b class="dd over">끝났습니다</b><p class="at">' . h(['ready' => '준비하기', 'contest' => '도전하기', 'board' => '도전하기'][$stage] ?? $title) . ' 일정이 모두 끝났습니다.</p></div>';
   } elseif ($start > 0) {
     echo '<div class="sfpc-soon-cd"><b class="dd">곧 열립니다</b><p class="at">준비가 끝나는 대로 열립니다. 잠시 뒤 화면을 새로 고쳐 주세요.</p></div>';
   } else {
